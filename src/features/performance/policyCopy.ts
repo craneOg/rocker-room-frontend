@@ -113,7 +113,7 @@ export const STATUS_COPY = {
   },
   'revert-to-locked': {
     label: '확정으로 되돌리기(기록 정정)',
-    // assumed: PERF-005 sentence for API-152 (live Notion not readable), wording from the #87 decision.
+    // assumed: the hint wording is ours; PERF-005 says only that an ACTIVE-finished performance returns to ACTIVE (API-152).
     hint: '종료 처리를 잘못한 경우에 사용해요. 진행 중에서 바로 종료된 공연은 확정을 거친 적이 없으므로 진행 중으로 돌아가요',
     // Title, description and action are assumed (the spec gives only "사유가 필요한 상태 변경").
     title: '확정으로 되돌리기',
