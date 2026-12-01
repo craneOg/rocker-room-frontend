@@ -113,7 +113,8 @@ export const STATUS_COPY = {
   },
   'revert-to-locked': {
     label: '확정으로 되돌리기(기록 정정)',
-    hint: '종료 처리를 잘못한 경우에 사용해요',
+    // assumed: PERF-005 sentence for API-152 (live Notion not readable), wording from the #87 decision.
+    hint: '종료 처리를 잘못한 경우에 사용해요. 진행 중에서 바로 종료된 공연은 확정을 거친 적이 없으므로 진행 중으로 돌아가요',
     // Title, description and action are assumed (the spec gives only "사유가 필요한 상태 변경").
     title: '확정으로 되돌리기',
     description: '종료 처리를 정정해요',

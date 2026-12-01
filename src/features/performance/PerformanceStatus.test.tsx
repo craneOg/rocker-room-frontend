@@ -84,6 +84,12 @@ describe('PERF-005 PerformanceStatus', () => {
       expect(buttons()).not.toContain(label)
   })
 
+  it('tells that a finish from ACTIVE reverts to ACTIVE (API-152)', async () => {
+    open('FINISHED')
+    await ready()
+    expect(await screen.findByText(/진행 중으로 돌아가요/)).toBeTruthy()
+  })
+
   it('marks the current step of the flow', async () => {
     open('LOCKED')
     await ready()
