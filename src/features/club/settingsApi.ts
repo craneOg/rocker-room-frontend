@@ -30,6 +30,8 @@ export type Part = {
   name: string
   displayOrder: number
   isActive: boolean
+  /** Optimistic-lock version (API-033..035, 164), a string; sent back as `expectedRevision`. */
+  revision: string
   memberCount?: number
 }
 
@@ -59,11 +61,23 @@ export const getParts = async (clubId: string) =>
   (await api.get<{ items: Part[] }>(`${club(clubId)}/parts`)).items
 export const addPart = (clubId: string, name: string, displayOrder: number) =>
   nameTaken(api.post<Part>(`${club(clubId)}/parts`, { name, displayOrder }))
+/** API-035. A stale `expectedRevision` answers 409 VERSION_CONFLICT (the global handler reloads). */
 export const updatePart = (
   clubId: string,
   partId: string,
-  patch: { name?: string; displayOrder?: number; isActive?: boolean },
+  patch: { expectedRevision: string; name?: string; displayOrder?: number },
 ) => nameTaken(api.patch<Part>(`${club(clubId)}/parts/${partId}`, patch))
+/** API-164: deactivate / reactivate. The response is the full Part (spec). */
+export const setPartActive = (
+  clubId: string,
+  partId: string,
+  expectedRevision: string,
+  isActive: boolean,
+) =>
+  api.put<Part>(`${club(clubId)}/parts/${partId}/status`, {
+    expectedRevision,
+    isActive,
+  })
 
 /** API-145. Confirmed by the backend: `succession` is an object only when the caller is the sole active officer, else null; the key is always present. */
 export type TeamLeaderCandidates = {
