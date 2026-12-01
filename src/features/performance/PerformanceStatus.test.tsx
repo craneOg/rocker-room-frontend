@@ -84,10 +84,12 @@ describe('PERF-005 PerformanceStatus', () => {
       expect(buttons()).not.toContain(label)
   })
 
-  it('tells that a finish from ACTIVE reverts to ACTIVE (API-152)', async () => {
+  it('tells that the revert returns to the state before the finish (API-152)', async () => {
     open('FINISHED')
     await ready()
-    expect(await screen.findByText(/진행 중으로 돌아가요/)).toBeTruthy()
+    expect(
+      await screen.findByText(/종료 직전 상태\(확정 또는 진행 중\)/),
+    ).toBeTruthy()
   })
 
   it('marks the current step of the flow', async () => {
