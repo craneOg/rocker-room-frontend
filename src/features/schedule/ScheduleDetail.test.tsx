@@ -10,7 +10,7 @@ import {
   type Route,
 } from '../../test/harness'
 import { body, PERF } from '../performance/viewTestKit'
-import { ONE, detailOf, openSchedule, overlap } from './scheduleTestKit'
+import { ONE, detailOf, openSchedule, overlap, who } from './scheduleTestKit'
 import { SCHEDULE_COPY as T } from './scheduleCopy'
 
 setupDom()
@@ -88,6 +88,35 @@ describe('SCHD-002 ScheduleDetail', () => {
     )
     await screen.findByText('정규채 · 밴드 합주 19:00~20:00와 겹쳐요')
     expect(screen.getByText('드럼이 1명 부족합니다.')).toBeTruthy()
+  })
+
+  it('a non-attendee member never asks for conflicts, so its 404 cannot hide the screen', async () => {
+    const { fetchMock } = await show(
+      'MEMBER',
+      {},
+      {
+        [`GET ${ONE}`]: () =>
+          json({ ...detailOf(), participants: [who('7', '정규채')] }),
+        [`GET ${ONE}/conflicts`]: () => apiError('NOT_FOUND', 404),
+      },
+    )
+    await screen.findByText('정규채')
+    expect(callsTo(fetchMock, `${ONE}/conflicts`)).toHaveLength(0)
+    expect(screen.queryByText(COPY.notFoundTitle)).toBeNull()
+  })
+
+  it('an officer who is not an attendee still gets the conflicts', async () => {
+    const { fetchMock } = await show(
+      'CLUB_ADMIN',
+      {},
+      {
+        [`GET ${ONE}`]: () =>
+          json({ ...detailOf(), participants: [who('7', '정규채')] }),
+      },
+    )
+    await waitFor(() =>
+      expect(callsTo(fetchMock, `${ONE}/conflicts`)).toHaveLength(1),
+    )
   })
 
   it('an officer confirms a tentative schedule after the dialog, sending its version', async () => {
