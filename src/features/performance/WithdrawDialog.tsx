@@ -16,6 +16,7 @@ import {
   getTeamLite,
   getWithdrawImpact,
   invalidatePerformance,
+  type Successor,
   withdrawParticipation,
 } from './viewApi'
 import { VIEW_COPY as T } from './viewCopy'
@@ -43,6 +44,13 @@ type Props = {
   reasonRequired: boolean
   doneMessage: string
   actionLabel: string
+  /** Default: API-060. PMEM-001 reject (API-058) sends the same body through its own call. */
+  submit?: (body: {
+    reason?: string
+    teamLeaderSuccessors: Successor[]
+  }) => Promise<unknown>
+  /** A reason already typed before this dialog opened. */
+  initialReason?: string
   onClose: () => void
 }
 
@@ -61,6 +69,8 @@ export function WithdrawDialog({
   reasonRequired,
   doneMessage,
   actionLabel,
+  submit,
+  initialReason = '',
   onClose,
 }: Props) {
   const qc = useQueryClient()
@@ -78,7 +88,7 @@ export function WithdrawDialog({
     })),
   })
   const [picks, setPicks] = useState<Record<string, string>>({})
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useState(initialReason)
 
   const ready = impact.isSuccess && teams.every((t) => t.isSuccess)
   const failed = impact.isError || teams.some((t) => t.isError)
@@ -96,18 +106,21 @@ export function WithdrawDialog({
   const run = useMutation({
     mutationFn: async () => {
       try {
-        return await withdrawParticipation(
-          clubId,
-          performanceId,
-          performanceMemberId,
-          {
-            reason: reason.trim() || undefined,
-            teamLeaderSuccessors: needSuccessor.map(({ team }) => ({
-              teamId: team.id,
-              membershipId: picks[team.id] ?? '',
-            })),
-          },
-        )
+        const body = {
+          reason: reason.trim() || undefined,
+          teamLeaderSuccessors: needSuccessor.map(({ team }) => ({
+            teamId: team.id,
+            membershipId: picks[team.id] ?? '',
+          })),
+        }
+        return await (submit
+          ? submit(body)
+          : withdrawParticipation(
+              clubId,
+              performanceId,
+              performanceMemberId,
+              body,
+            ))
       } catch (e) {
         const songs = isApiError(e, 'RULE_VIOLATION')
           ? e.details.filter((d) => d.reason === 'SONG_WITHOUT_PLAYER')

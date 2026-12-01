@@ -128,6 +128,9 @@ export const VIEW_COPY = {
   assignButton: '참여자 지정',
   approved: '승인했어요',
   rejected: '거절했어요',
+  // assumed: the spec has no copy for the reject-with-successor dialog (P-03 says no confirmation otherwise)
+  rejectTitle: (name: string) => `${name}님의 참여를 거절할까요?`,
+  rejectBody: '팀장이었던 팀은 후임 팀장을 정해야 해요.',
   lockedReasonTitle: '사유를 입력해 주세요',
   lockedReasonHint: '확정된 공연의 참여 변경은 사유를 남겨요.',
   // 3-1
