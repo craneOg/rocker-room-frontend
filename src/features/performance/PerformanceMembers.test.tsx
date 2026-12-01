@@ -184,6 +184,63 @@ describe('PMEM-001 officer review', () => {
     })
   })
 
+  it('asks for a successor when the rejected applicant leads a team, then sends it (API-058)', async () => {
+    let calls = 0
+    const { fetchMock } = openAdmin({
+      [`POST ${MEMBERS}/2/reject`]: () =>
+        ++calls === 1
+          ? new Response(
+              JSON.stringify({
+                error: {
+                  code: 'VALIDATION_ERROR',
+                  message: 'x',
+                  details: [
+                    {
+                      field: 'teamLeaderSuccessors',
+                      reason: 'SUCCESSOR_REQUIRED',
+                    },
+                  ],
+                },
+              }),
+              { status: 400 },
+            )
+          : json({ resource: {} }),
+      [`GET ${MEMBERS}/2/impact`]: () =>
+        json({
+          teamIds: ['12'],
+          songIds: [],
+          scheduleIds: [],
+          affectedUserIds: [],
+          warnings: [],
+        }),
+      [`GET ${PERF}/teams/12`]: () =>
+        json({
+          team: { id: '12', name: '1팀', leaderMembershipId: '22' },
+          members: [
+            { membershipId: '22', displayName: '김도윤', isLeader: true },
+            { membershipId: '23', displayName: '이서연', isLeader: false },
+          ],
+        }),
+    })
+    fireEvent.click(await tab(T.tabApplied(2)))
+    await rowButton('김도윤', T.reject)
+    await screen.findByText(T.rejectTitle('김도윤'))
+    const select = await screen.findByRole('combobox')
+    await screen.findByText(T.successorRequired)
+    fireEvent.change(select, { target: { value: '23' } })
+    const buttons = await screen.findAllByRole('button', { name: T.reject })
+    const action = buttons[buttons.length - 1] as HTMLButtonElement
+    await waitFor(() => expect(action.disabled).toBe(false))
+    fireEvent.click(action)
+
+    await screen.findByText(T.rejected)
+    expect(callsTo(fetchMock, `${MEMBERS}/2/reject`)).toHaveLength(2)
+    expect(body(fetchMock, `${MEMBERS}/2/reject`)).toEqual({
+      performanceVersion: '8',
+      teamLeaderSuccessors: [{ teamId: '12', membershipId: '23' }],
+    })
+  })
+
   it('asks for a reason first on a locked performance', async () => {
     const { fetchMock } = openAdmin(
       { [`POST ${MEMBERS}/2/approve`]: () => json({ resource: {} }) },
