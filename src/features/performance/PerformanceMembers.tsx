@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import { useDeferredValue, useState } from 'react'
 import { useParams } from 'react-router'
+import { isApiError } from '../../shared/api/errors'
 import { isClubAdmin, useSession } from '../../shared/auth/session'
 import { Badge } from '../../shared/ui/Badge'
 import { feedback } from '../../shared/ui/feedbackBus'
@@ -46,6 +47,8 @@ type Pending =
       row: PerformanceMemberRow
       decision: 'approve' | 'reject'
     }
+  // API-058 said SUCCESSOR_REQUIRED: the target leads a team that keeps members.
+  | { kind: 'successor'; row: PerformanceMemberRow; reason?: string }
 
 const toggle = <V,>(list: V[], v: V) =>
   list.includes(v) ? list.filter((x) => x !== v) : [...list, v]
@@ -129,6 +132,14 @@ export function PerformanceMembers() {
         v.decision === 'approve' ? T.approved : T.rejected,
         'positive',
       )
+    },
+    onError: (e, v) => {
+      if (
+        v.decision === 'reject' &&
+        isApiError(e, 'VALIDATION_ERROR') &&
+        e.details.some((d) => d.reason === 'SUCCESSOR_REQUIRED')
+      )
+        setPending({ kind: 'successor', row: v.row, reason: v.reason })
     },
   })
   const bulk = useMutation({
@@ -399,6 +410,30 @@ export function PerformanceMembers() {
           reasonRequired={locked}
           doneMessage={T.released}
           actionLabel={T.release}
+          onClose={() => setPending(null)}
+        />
+      ) : null}
+      {pending?.kind === 'successor' ? (
+        <WithdrawDialog
+          clubId={clubId}
+          performanceId={performanceId}
+          performanceMemberId={pending.row.id}
+          membershipId={pending.row.membershipId}
+          title={T.rejectTitle(pending.row.displayName)}
+          body={T.rejectBody}
+          reasonRequired={locked}
+          initialReason={pending.reason}
+          doneMessage={T.rejected}
+          actionLabel={T.reject}
+          submit={(b) =>
+            decideParticipation(
+              clubId,
+              performanceId,
+              pending.row.id,
+              'reject',
+              { performanceVersion: perf?.version ?? '', ...b },
+            )
+          }
           onClose={() => setPending(null)}
         />
       ) : null}

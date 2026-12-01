@@ -11,6 +11,7 @@ import {
   stubApi,
   type Route,
 } from '../../test/harness'
+import { COPY } from '../../shared/ui/copy'
 import { reorder } from './PartSettings'
 import { SETTINGS_COPY as T } from './settingsCopy'
 
@@ -46,6 +47,7 @@ const part = (id: string, name: string, order: number, isActive = true) => ({
   name,
   displayOrder: order,
   isActive,
+  revision: `part-${id}-10`,
   memberCount: Number(id),
 })
 const LIST = [
@@ -173,14 +175,17 @@ describe('CLUB-107 PartSettings', () => {
     fireEvent.submit(screen.getByRole('textbox').closest('form')!)
 
     await screen.findByText('리드 보컬')
-    expect(body(writes(fetchMock, 'PATCH')[0]!)).toEqual({ name: '리드 보컬' })
+    expect(body(writes(fetchMock, 'PATCH')[0]!)).toEqual({
+      expectedRevision: 'part-1-10',
+      name: '리드 보컬',
+    })
     // The list-only member count survives the PATCH response, which has none.
     expect(screen.getByText(T.members(1))).toBeTruthy()
   })
 
   it('deactivates only after the confirm modal', async () => {
     const { fetchMock } = openScreen({
-      [`PATCH ${PARTS}/2`]: () =>
+      [`PUT ${PARTS}/2/status`]: () =>
         json({ id: '2', name: '기타', displayOrder: 2, isActive: false }),
     })
     await screen.findByText('기타')
@@ -191,7 +196,7 @@ describe('CLUB-107 PartSettings', () => {
     await waitFor(() =>
       expect(screen.queryByText(T.deactivateTitle('기타'))).toBeNull(),
     )
-    expect(writes(fetchMock, 'PATCH')).toHaveLength(0)
+    expect(writes(fetchMock, 'PUT')).toHaveLength(0)
 
     clickIn('기타', T.deactivate)
     await screen.findByText(T.deactivateTitle('기타'))
@@ -199,12 +204,17 @@ describe('CLUB-107 PartSettings', () => {
       screen.getAllByRole('button', { name: T.deactivate }).at(-1)!,
     )
     await screen.findByText(T.partsInactive(2))
-    expect(body(writes(fetchMock, 'PATCH')[0]!)).toEqual({ isActive: false })
+    expect(writes(fetchMock, 'PATCH')).toHaveLength(0)
+    expect(writes(fetchMock, 'PUT')[0]![0]).toBe(`${PARTS}/2/status`)
+    expect(body(writes(fetchMock, 'PUT')[0]!)).toEqual({
+      expectedRevision: 'part-2-10',
+      isActive: false,
+    })
   })
 
   it('reactivates an inactive part at once', async () => {
     const { fetchMock } = openScreen({
-      [`PATCH ${PARTS}/4`]: () =>
+      [`PUT ${PARTS}/4/status`]: () =>
         json({ id: '4', name: '드럼', displayOrder: 4, isActive: true }),
     })
     await screen.findByText(T.partsInactive(1))
@@ -213,7 +223,10 @@ describe('CLUB-107 PartSettings', () => {
     await waitFor(() =>
       expect(screen.queryByText(T.partsInactive(1))).toBeNull(),
     )
-    expect(body(writes(fetchMock, 'PATCH')[0]!)).toEqual({ isActive: true })
+    expect(body(writes(fetchMock, 'PUT')[0]!)).toEqual({
+      expectedRevision: 'part-4-10',
+      isActive: true,
+    })
     expect(names()).toContain('드럼')
   })
 
@@ -221,7 +234,7 @@ describe('CLUB-107 PartSettings', () => {
     const patch =
       (id: string, order: number): Route =>
       () =>
-        json({ id, name: 'x', displayOrder: order, isActive: true })
+        json({ ...LIST[Number(id) - 1]!, displayOrder: order })
     const { fetchMock } = openScreen({
       [`PATCH ${PARTS}/1`]: patch('1', 2),
       [`PATCH ${PARTS}/2`]: patch('2', 1),
@@ -235,8 +248,8 @@ describe('CLUB-107 PartSettings', () => {
         .map((c) => [c[0], body(c)])
         .sort(),
     ).toEqual([
-      [PARTS + '/1', { displayOrder: 2 }],
-      [PARTS + '/2', { displayOrder: 1 }],
+      [PARTS + '/1', { expectedRevision: 'part-1-10', displayOrder: 2 }],
+      [PARTS + '/2', { expectedRevision: 'part-2-10', displayOrder: 1 }],
     ])
     expect(names().slice(0, 3)).toEqual(['기타', '보컬', '베이스'])
   })
@@ -297,6 +310,58 @@ describe('CLUB-107 PartSettings', () => {
     await waitFor(() =>
       expect(names().slice(0, 3)).toEqual(['보컬', '기타', '베이스']),
     )
+  })
+
+  it('sends the revision returned by the order save on the next write', async () => {
+    const patch =
+      (id: string, order: number): Route =>
+      () =>
+        json({ id, displayOrder: order, revision: `part-${id}-20` })
+    const { fetchMock } = openScreen({
+      [`PATCH ${PARTS}/1`]: patch('1', 2),
+      [`PATCH ${PARTS}/2`]: patch('2', 1),
+      [`PUT ${PARTS}/3/status`]: () => json({ id: '3', isActive: false }),
+    })
+    await screen.findByText('보컬')
+    clickIn('보컬', T.moveDown)
+    await waitFor(() => expect(names().slice(0, 2)).toEqual(['기타', '보컬']))
+    await waitFor(() => expect(writes(fetchMock, 'PATCH')).toHaveLength(2))
+    clickIn('보컬', T.rename)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'V' } })
+    fireEvent.submit(screen.getByRole('textbox').closest('form')!)
+    await waitFor(() => expect(writes(fetchMock, 'PATCH')).toHaveLength(3))
+    expect(body(writes(fetchMock, 'PATCH')[2]!)).toEqual({
+      expectedRevision: 'part-1-20',
+      name: 'V',
+    })
+  })
+
+  it('tells about a concurrent edit and reloads the list on 409 VERSION_CONFLICT', async () => {
+    let list = LIST
+    const { fetchMock } = openScreen({
+      [`GET ${PARTS}`]: () => json({ items: list }),
+      [`PATCH ${PARTS}/1`]: () => {
+        list = LIST.map((p) =>
+          p.id === '3'
+            ? { ...p, name: '남이 바꾼 이름', revision: 'part-3-99' }
+            : p,
+        )
+        return apiError('VERSION_CONFLICT', 409)
+      },
+      [`PATCH ${PARTS}/2`]: () => json({ id: '2' }),
+    })
+    await screen.findByText('보컬')
+    clickIn('보컬', T.moveDown)
+
+    await screen.findByText(COPY.versionConflictTitle)
+    fireEvent.click(screen.getByRole('button', { name: COPY.confirm }))
+    await screen.findByText('남이 바꾼 이름')
+    expect(names().slice(0, 3)).toEqual(['보컬', '기타', '남이 바꾼 이름'])
+    expect(
+      callsTo(fetchMock, PARTS).filter(
+        ([, i]) => !i?.method || i.method === 'GET',
+      ).length,
+    ).toBeGreaterThan(1)
   })
 
   it('offers a retry when loading fails', async () => {
