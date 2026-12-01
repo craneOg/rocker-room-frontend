@@ -10,6 +10,7 @@ import {
   getParts,
   PART_NAME_MAX,
   PartNameTakenError,
+  setPartActive,
   updatePart,
   type Part,
 } from './settingsApi'
@@ -61,8 +62,11 @@ export function PartSettings() {
     },
   })
   const rename = useMutation({
-    mutationFn: (v: { id: string; name: string }) =>
-      updatePart(clubId, v.id, { name: v.name }),
+    mutationFn: (v: { part: Part; name: string }) =>
+      updatePart(clubId, v.part.id, {
+        expectedRevision: v.part.revision,
+        name: v.name,
+      }),
     onSuccess: (part) => {
       replace(part)
       setEditing(null)
@@ -72,18 +76,23 @@ export function PartSettings() {
     },
   })
   const setActive = useMutation({
-    mutationFn: (v: { id: string; isActive: boolean }) =>
-      updatePart(clubId, v.id, { isActive: v.isActive }),
+    mutationFn: (v: { part: Part; isActive: boolean }) =>
+      setPartActive(clubId, v.part.id, v.part.revision, v.isActive),
     onSuccess: replace,
   })
-  // API-035: no bulk reorder, so one PATCH per part whose order changed (each is independent).
+  // API-035: no bulk reorder, so one PATCH per part whose order changed, each with its own revision.
   const saveOrder = useMutation({
     mutationFn: async (v: { next: Part[]; changed: Part[] }) => {
       const results = await Promise.allSettled(
         v.changed.map((p) =>
-          updatePart(clubId, p.id, { displayOrder: p.displayOrder }),
+          updatePart(clubId, p.id, {
+            expectedRevision: p.revision,
+            displayOrder: p.displayOrder,
+          }),
         ),
       )
+      // Keep the new revisions, or the next write would send a stale one.
+      results.forEach((r) => r.status === 'fulfilled' && replace(r.value))
       const failed = results.find((r) => r.status === 'rejected')
       if (failed) throw failed.reason
     },
@@ -141,7 +150,7 @@ export function PartSettings() {
       confirmLabel: T.deactivate,
       danger: true,
     })
-    if (choice === 'confirm') setActive.mutate({ id: part.id, isActive: false })
+    if (choice === 'confirm') setActive.mutate({ part, isActive: false })
   }
 
   const nameField = (value: string, onChange: (v: string) => void) => (
@@ -187,7 +196,7 @@ export function PartSettings() {
                 onSubmit={(e) =>
                   submit(
                     editing.name,
-                    (name) => rename.mutate({ id: part.id, name }),
+                    (name) => rename.mutate({ part, name }),
                     e,
                   )
                 }
@@ -351,9 +360,7 @@ export function PartSettings() {
                 variant="outlined"
                 color="assistive"
                 disabled={setActive.isPending}
-                onClick={() =>
-                  setActive.mutate({ id: part.id, isActive: true })
-                }
+                onClick={() => setActive.mutate({ part, isActive: true })}
               >
                 {T.reactivate}
               </Button>
