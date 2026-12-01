@@ -84,7 +84,11 @@ export function ScheduleDetail() {
   const conflicts = useQuery({
     queryKey: [...scheduleKey(clubId, performanceId), scheduleId, 'conflicts'],
     queryFn: () => getConflicts(clubId, performanceId, scheduleId),
-    enabled: detail.isSuccess,
+    // BE answers 404 to a non-attendee member, and a 404 here would blank the whole screen.
+    enabled:
+      detail.isSuccess &&
+      (admin ||
+        detail.data.participants.some((p) => p.userId === session.me?.id)),
   })
   const teams = useQuery({
     queryKey: [...choicesKey(clubId, performanceId), 'teams'],
