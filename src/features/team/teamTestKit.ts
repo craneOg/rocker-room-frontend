@@ -100,7 +100,26 @@ export const teamDetail = (
     ...extra,
   })
 
-/** Answer of the team writes (API-064-074, 155): the backend names the team `team`; `version` is what the next write must send. */
+/** Answer of API-064 / 068 / 155 (BE #134): `data` is the Team itself; `version` is what the next write must send. */
+export const teamBody = (
+  version = '3',
+  extra: Record<string, unknown> = {},
+  status = 200,
+) =>
+  json(
+    {
+      id: '201',
+      performanceId: '31',
+      name: 'Crane Team',
+      status: 'APPROVED',
+      leaderMembershipId: '21',
+      version,
+      ...extra,
+    },
+    status,
+  )
+
+/** Answer of the other team writes (API-062, 065-067, 069-074; BE #134): `{resource, warnings, effects}`. */
 export const mutation = (
   version = '3',
   extra: Record<string, unknown> = {},
@@ -109,7 +128,7 @@ export const mutation = (
 ) =>
   json(
     {
-      team: {
+      resource: {
         id: '201',
         performanceId: '31',
         name: 'Crane Team',

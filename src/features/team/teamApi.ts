@@ -107,7 +107,7 @@ export type TeamDetail = {
   candidateSongs: TeamSong[]
 }
 
-/** The Team resource every write answers (inside `resource` for the creation, API-062, `team` for the other writes). */
+/** The Team resource of a write: `data` itself for 064 / 068 / 155, `data.resource` for the other writes. */
 export type TeamBrief = {
   id: string
   performanceId: string
@@ -117,17 +117,22 @@ export type TeamBrief = {
   version: string
 }
 
-/** Raw `warnings` of a write: parse them with parseWarnings (shared/api/warnings). */
+/**
+ * Answer of API-062, 065 ~ 067, 069 ~ 074: `{resource, warnings, effects}` (BE #134). Raw `warnings`:
+ * parse them with parseWarnings (shared/api/warnings). `effects.approvedPerformanceMemberIds` (API-071)
+ * lists the participants approved along with the team.
+ */
 export type MutationResult = {
-  /** The backend answers the creation (API-062) as `resource` and every other write (064-074, 155) as `team`. */
   resource?: TeamBrief
+  /** Until BE #134 is merged the server still answers `team` for 065 ~ 074; remove with that fallback. */
   team?: TeamBrief
   warnings?: unknown
+  effects?: { approvedPerformanceMemberIds?: string[] }
 }
 
-/** The Team of a write answer: `resource` for the creation (API-062), `team` for every other write. */
+/** The Team of a write answer (`resource`; `team` is the pre-#134 fallback). */
 export const briefOf = (r: MutationResult): TeamBrief =>
-  r.team ?? (r.resource as TeamBrief)
+  (r.resource ?? r.team) as TeamBrief
 
 /** API-062 / 064 found the name already used in the performance (T-07). */
 export class TeamNameTakenError extends Error {
@@ -222,7 +227,7 @@ export const createTeam = (
     api.post<MutationResult>(teamsPath(clubId, performanceId), body),
   )
 
-/** API-064 answers `{team, warnings, effects}` like the other writes. `reason` is required on a LOCKED performance. */
+/** API-064 answers the Team itself. `reason` is required on a LOCKED performance. */
 export const renameTeam = (
   clubId: string,
   performanceId: string,
@@ -230,10 +235,7 @@ export const renameTeam = (
   body: { version: string; name: string; reason?: string },
 ) =>
   nameChecked(() =>
-    api.patch<MutationResult>(
-      `${teamsPath(clubId, performanceId)}/${teamId}`,
-      body,
-    ),
+    api.patch<TeamBrief>(`${teamsPath(clubId, performanceId)}/${teamId}`, body),
   )
 
 /** API-065. */
@@ -320,7 +322,7 @@ export const replaceLeader = (
     reason?: string
   },
 ) =>
-  api.put<MutationResult>(
+  api.put<TeamBrief>(
     `${teamsPath(clubId, performanceId)}/${teamId}/leader`,
     body,
   )
@@ -347,10 +349,7 @@ export const setDefaultTeam = (
   performanceId: string,
   teamId: string,
 ) =>
-  api.put<{ id: string; isDefault: boolean; version: string }>(
-    `${teamsPath(clubId, performanceId)}/default`,
-    { teamId },
-  )
+  api.put<TeamBrief>(`${teamsPath(clubId, performanceId)}/default`, { teamId })
 
 /** Query key of every team query of a performance (a prefix of the performance key). */
 export const teamsKey = (clubId: string, performanceId: string) =>
