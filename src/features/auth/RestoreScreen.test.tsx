@@ -17,10 +17,10 @@ import { AUTH_COPY as T } from './copy'
 setupDom()
 
 const defaultInfo = {
-  withdrawnAt: '2026-09-01T12:00:00+09:00',
-  expiresAt: '2026-11-30T12:00:00+09:00',
-  name: '송예림',
+  displayName: '송예림',
   profileImageUrl: null,
+  withdrawnAt: '2026-09-01T12:00:00+09:00',
+  restorableUntil: '2026-11-30T12:00:00+09:00',
 }
 
 const user = {
@@ -37,8 +37,8 @@ function openRestore(extra: Record<string, Route> = {}) {
     [`GET ${API_PATHS.me}`]: () => json(user),
     [`GET ${API_PATHS.memberships}`]: () => json({ items: [] }),
     [`GET ${API_PATHS.recoveryInfo}`]: () => json(defaultInfo),
-    [`POST ${API_PATHS.restore}`]: () => json({ success: true }),
-    [`POST ${API_PATHS.startNew}`]: () => json({ success: true }),
+    [`POST ${API_PATHS.restore}`]: () => json({ loginResult: 'EXISTING_USER' }),
+    [`POST ${API_PATHS.startNew}`]: () => json({ loginResult: 'NEW_USER' }),
     [`POST ${API_PATHS.logout}`]: () => new Response(null, { status: 204 }),
     ...extra,
   })
@@ -68,7 +68,7 @@ describe('AUTH-004 RestoreScreen', () => {
     expect(screen.getByRole('button', { name: T.startNewAction })).toBeTruthy()
   })
 
-  it('restores previous profile and navigates to /onboarding', async () => {
+  it('restores previous profile, sends an empty JSON body and goes to /onboarding (AUTH-002)', async () => {
     const { fetchMock, router } = openRestore()
     await findScreen('AUTH-004')
     await screen.findByText(T.restoreTitle)
@@ -82,9 +82,14 @@ describe('AUTH-004 RestoreScreen', () => {
       expect(router.state.location.pathname).toBe('/onboarding')
     })
     expect(screen.getByText(T.restoreWelcome)).toBeTruthy()
+    const sent = callsTo(fetchMock, API_PATHS.restore)[0]![1]!
+    expect(new Headers(sent.headers).get('Content-Type')).toBe(
+      'application/json',
+    )
+    expect(sent.body).toBe('{}')
   })
 
-  it('starts new account after confirmation and navigates to /onboarding', async () => {
+  it('starts new account after confirmation, sends an empty JSON body and goes to /onboarding', async () => {
     const { fetchMock, router } = openRestore()
     await findScreen('AUTH-004')
     await screen.findByText(T.restoreTitle)
@@ -104,6 +109,11 @@ describe('AUTH-004 RestoreScreen', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/onboarding')
     })
+    const sent = callsTo(fetchMock, API_PATHS.startNew)[0]![1]!
+    expect(new Headers(sent.headers).get('Content-Type')).toBe(
+      'application/json',
+    )
+    expect(sent.body).toBe('{}')
   })
 
   it('cancels start new account and stays on the screen', async () => {
@@ -122,27 +132,17 @@ describe('AUTH-004 RestoreScreen', () => {
     expect(callsTo(fetchMock, API_PATHS.startNew)).toHaveLength(0)
   })
 
-  it('logs out and navigates to / on close', async () => {
-    let loggedOut = false
-    const { fetchMock, router } = openRestore({
-      [`GET ${API_PATHS.me}`]: () =>
-        loggedOut ? apiError('UNAUTHENTICATED', 401) : json(user),
-      [`POST ${API_PATHS.logout}`]: () => {
-        loggedOut = true
-        return new Response(null, { status: 204 })
-      },
-    })
+  it('goes to / on close without calling the logout API (no session here)', async () => {
+    const { fetchMock, router } = openRestore()
     await findScreen('AUTH-004')
     await screen.findByText(T.restoreTitle)
 
     fireEvent.click(screen.getByRole('button', { name: '닫기' }))
 
     await waitFor(() => {
-      expect(callsTo(fetchMock, API_PATHS.logout)).toHaveLength(1)
-    })
-    await waitFor(() => {
       expect(router.state.location.pathname).toBe('/')
     })
+    expect(callsTo(fetchMock, API_PATHS.logout)).toHaveLength(0)
   })
 
   it('renders error state and retries recovery info fetch', async () => {
@@ -160,64 +160,18 @@ describe('AUTH-004 RestoreScreen', () => {
     expect(screen.getByText('송예림')).toBeTruthy()
   })
 
-  it('logs out from error screen and navigates to / on 나가기', async () => {
-    let loggedOut = false
+  it('goes to / from the error screen on 나가기 without calling the logout API', async () => {
     const { fetchMock, router } = openRestore({
-      [`GET ${API_PATHS.me}`]: () =>
-        loggedOut ? apiError('UNAUTHENTICATED', 401) : json(user),
       [`GET ${API_PATHS.recoveryInfo}`]: () => apiError('UNKNOWN', 500),
-      [`POST ${API_PATHS.logout}`]: () => {
-        loggedOut = true
-        return new Response(null, { status: 204 })
-      },
     })
     expect(await screen.findByText('다시 시도')).toBeTruthy()
-    expect(screen.getByRole('button', { name: T.leave })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: T.leave }))
 
     await waitFor(() => {
-      expect(callsTo(fetchMock, API_PATHS.logout)).toHaveLength(1)
-    })
-    await waitFor(() => {
       expect(router.state.location.pathname).toBe('/')
     })
-  })
-
-  it('does not navigate or show welcome toast when restore returns success: false', async () => {
-    const { fetchMock, router } = openRestore({
-      [`POST ${API_PATHS.restore}`]: () => json({ success: false }),
-    })
-    await findScreen('AUTH-004')
-    await screen.findByText(T.restoreTitle)
-
-    fireEvent.click(screen.getByRole('button', { name: T.restoreAction }))
-
-    await waitFor(() => {
-      expect(callsTo(fetchMock, API_PATHS.restore)).toHaveLength(1)
-    })
-    // Wait for the failure toast so the mutation has settled before asserting
-    expect(await screen.findByText(COPY.unknownError)).toBeTruthy()
-    expect(router.state.location.pathname).toBe('/restore')
-    expect(screen.queryByText(T.restoreWelcome)).toBeNull()
-  })
-
-  it('does not navigate when start-new returns success: false', async () => {
-    const { fetchMock, router } = openRestore({
-      [`POST ${API_PATHS.startNew}`]: () => json({ success: false }),
-    })
-    await findScreen('AUTH-004')
-    await screen.findByText(T.restoreTitle)
-
-    fireEvent.click(screen.getByRole('button', { name: T.startNewAction }))
-    expect(await screen.findByText(T.startNewConfirmTitle)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: T.startNewConfirm }))
-
-    await waitFor(() => {
-      expect(callsTo(fetchMock, API_PATHS.startNew)).toHaveLength(1)
-    })
-    expect(await screen.findByText(COPY.unknownError)).toBeTruthy()
-    expect(router.state.location.pathname).toBe('/restore')
+    expect(callsTo(fetchMock, API_PATHS.logout)).toHaveLength(0)
   })
 
   describe('when the recovery cookie is gone or the account is not restorable', () => {
