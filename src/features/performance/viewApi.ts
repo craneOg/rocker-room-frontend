@@ -125,7 +125,10 @@ export const assignParticipants = (
 
 export type Successor = { teamId: string; membershipId: string }
 
-/** API-057 (approve) / 058 (reject). `reason` is required on a LOCKED performance only. `teamLeaderSuccessors` is for reject only (058): the teams the target leads and keeps members in. */
+/**
+ * API-057 (approve) / 058 (reject). `reason` is required on a LOCKED performance only.
+ * Answers `{resource: PerformanceMember, warnings, effects}` (BE #134). `teamLeaderSuccessors` is for reject only (058): the teams the target leads and keeps members in.
+ */
 export const decideParticipation = (
   clubId: string,
   performanceId: string,
@@ -137,7 +140,11 @@ export const decideParticipation = (
     teamLeaderSuccessors?: Successor[]
   },
 ) =>
-  api.post<unknown>(
+  api.post<{
+    resource: PerformanceMember
+    warnings?: unknown
+    effects?: unknown
+  }>(
     `${perfPath(clubId, performanceId)}/members/${performanceMemberId}/${decision}`,
     body,
   )

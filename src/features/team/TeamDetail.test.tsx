@@ -19,6 +19,7 @@ import {
   clickLast,
   menuItem,
   mutation,
+  teamBody,
   open,
   stubAnimations,
   teamDetail,
@@ -158,13 +159,7 @@ describe('TEAM-002 officer edits', () => {
     let taken = true
     const { fetchMock } = openAdmin({
       [`PATCH ${T201}`]: () =>
-        taken
-          ? apiError('DUPLICATE', 409)
-          : mutation('3', {
-              name: '새 이름',
-              status: 'APPROVED',
-              leaderMembershipId: '21',
-            }),
+        taken ? apiError('DUPLICATE', 409) : teamBody('3', { name: '새 이름' }),
     })
     await menuItem(T.teamMenu, T.menuRename)
     const input = await screen.findByRole('textbox', { name: T.nameLabel })
@@ -180,8 +175,7 @@ describe('TEAM-002 officer edits', () => {
 
   it('sets the default team after a confirmation that names the current one', async () => {
     const { fetchMock } = openAdmin({
-      [`PUT ${TEAMS}/default`]: () =>
-        json({ id: '201', isDefault: true, version: '3' }),
+      [`PUT ${TEAMS}/default`]: () => teamBody('3', { isDefault: true }),
     })
     await screen.findByText('정규채')
     await menuItem(T.teamMenu, T.menuSetDefault)
@@ -202,7 +196,7 @@ describe('TEAM-002 officer edits', () => {
 
   it('makes another member the leader, clears the leader, and changes a part', async () => {
     const { fetchMock } = openAdmin({
-      [`PUT ${T201}/leader`]: () => mutation('3'),
+      [`PUT ${T201}/leader`]: () => teamBody('3'),
       [`PATCH ${T201}/members/502`]: () => mutation('3'),
     })
     await menuItem(`김도윤 ${T.rowMenu}`, T.makeLeader)
@@ -285,6 +279,34 @@ describe('TEAM-002 officer edits', () => {
       { version: '2', membershipId: '23', partId: '4' },
       { version: '3', membershipId: '24', partId: '4' },
     ])
+  })
+
+  it('still reads the version of the pre-#134 `team` answer (fallback until BE #134 is merged)', async () => {
+    const versions: string[] = []
+    openAdmin({
+      [`GET ${PERF}/members`]: () =>
+        memberPage(
+          [memberRow('2', '23', '이서연'), memberRow('3', '24', '박지호')],
+          { APPROVED: 2 },
+        ),
+      [`POST ${T201}/members`]: (_, init) => {
+        const sent = JSON.parse(String(init?.body)) as { version: string }
+        versions.push(sent.version)
+        return json(
+          {
+            team: { id: '201', version: String(Number(sent.version) + 1) },
+            warnings: [],
+          },
+          201,
+        )
+      },
+    })
+    fireEvent.click(await screen.findByText(`+ ${T.addMember}`))
+    fireEvent.click(await screen.findByRole('checkbox', { name: /이서연/ }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: /박지호/ }))
+    await clickLast(T.pickerAdd)
+    await screen.findByText(T.memberAdded(2))
+    expect(versions).toEqual(['2', '3'])
   })
 
   it('refetches the team when adding members stops half way', async () => {
@@ -435,7 +457,7 @@ describe('TEAM-002 on a LOCKED performance', () => {
   it('asks an officer for a reason before an edit and sends it', async () => {
     const { fetchMock } = openAdmin({
       [`GET ${PERF}`]: () => withTeamPolicy('CLOSED', { status: 'LOCKED' }),
-      [`PUT ${T201}/leader`]: () => mutation('3'),
+      [`PUT ${T201}/leader`]: () => teamBody('3'),
     })
     await menuItem(`김도윤 ${T.rowMenu}`, T.makeLeader)
     const reason = await screen.findByRole('textbox', { name: T.lockedTitle })
