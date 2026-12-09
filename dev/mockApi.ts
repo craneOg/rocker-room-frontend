@@ -449,7 +449,7 @@ export function createMockApi() {
       )
     }
 
-    if (method === 'POST' && path === '/api/v1/auth/token-renewals')
+    if (method === 'POST' && path === '/api/v1/auth/refresh')
       return signedIn ? send(res, 204) : fail(res, 401, 'UNAUTHENTICATED')
 
     if (method === 'POST' && path === '/api/v1/auth/logout')
