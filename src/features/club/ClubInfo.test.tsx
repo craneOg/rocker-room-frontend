@@ -125,9 +125,14 @@ describe('CLUB-101 ClubOverview', () => {
     open('/clubs/10/info', 'MEMBER')
     await findScreen('CLUB-101')
 
-    await screen.findByText('Crane Band')
+    await screen.findByRole('heading', { name: 'Crane Band' })
     expect(screen.getByText('신촌 기반 밴드')).toBeTruthy()
-    expect(screen.getByText('밴드')).toBeTruthy()
+    // The shell's club switcher shows the type badge too: look only inside the screen.
+    expect(
+      within(
+        document.querySelector('[data-screen-id="CLUB-101"]') as HTMLElement,
+      ).getByText('밴드'),
+    ).toBeTruthy()
     // The member count is the list's totalElements.
     await waitFor(() =>
       expect(
@@ -195,7 +200,7 @@ describe('CLUB-101 ClubOverview', () => {
     it('shows the club without a member count instead of the 404 page', async () => {
       asGuest()
       await findScreen('CLUB-101')
-      await screen.findByText('Crane Band')
+      await screen.findByRole('heading', { name: 'Crane Band' })
       expect(screen.queryByText(COPY.notFoundTitle)).toBeNull()
       expect(screen.getByText(T.menuMembers).closest('a')?.textContent).toBe(
         T.menuMembers,
@@ -219,7 +224,7 @@ describe('CLUB-101 ClubOverview', () => {
     const retry = await screen.findByRole('button', { name: COPY.retry })
     fail = false
     fireEvent.click(retry)
-    await screen.findByText('Crane Band')
+    await screen.findByRole('heading', { name: 'Crane Band' })
     expect(callsTo(fetchMock, BASE)).toHaveLength(2)
   })
 })

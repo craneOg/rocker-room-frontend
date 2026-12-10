@@ -46,9 +46,11 @@ function todoPath(base: string, t: HomeTodo) {
 function Banners({ banners, base }: { banners: HomeBanner[]; base: string }) {
   const navigate = useNavigate()
   const [all, setAll] = useState(false)
-  const shown = all ? banners : banners.slice(0, MAX_BANNERS)
-  const hidden = banners.length - shown.length
-  if (banners.length === 0) return null
+  // The inactive notice is the grey strip of the app shell (COM-001 1), so it is not repeated here.
+  const list = banners.filter((b) => b.type !== 'CLUB_INACTIVE')
+  const shown = all ? list : list.slice(0, MAX_BANNERS)
+  const hidden = list.length - shown.length
+  if (list.length === 0) return null
   return (
     <section className="start-section" aria-label="안내">
       {shown.map((b) => (
@@ -58,11 +60,11 @@ function Banners({ banners, base }: { banners: HomeBanner[]; base: string }) {
           role="status"
         >
           <Typography variant="body2">
-            {b.type === 'CLUB_INACTIVE'
-              ? T.clubInactive
-              : b.type === 'MEMBER_GRADUATED'
-                ? T.graduated
-                : T.finishDue(b.performanceName)}
+            {b.type === 'MEMBER_GRADUATED'
+              ? T.graduated
+              : b.type === 'PERFORMANCE_FINISH_DUE'
+                ? T.finishDue(b.performanceName)
+                : null}
           </Typography>
           {b.type === 'PERFORMANCE_FINISH_DUE' ? (
             <Button

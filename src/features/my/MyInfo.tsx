@@ -2,13 +2,14 @@ import { Button, Typography } from '@montage-ui/core'
 import { IconChevronRight } from '@montage-ui/icon'
 import { Link, useNavigate } from 'react-router'
 import { isClubMember, useSession } from '../../shared/auth/session'
-import { readLastClubId, saveLastClubId } from '../../shared/lib/lastClub'
+import { readLastClubId } from '../../shared/lib/lastClub'
 import { Badge } from '../../shared/ui/Badge'
 import type { BadgeValue } from '../../shared/ui/badges'
 import { COPY } from '../../shared/ui/copy'
 import { feedback } from '../../shared/ui/feedbackBus'
 import type { Membership } from '../auth/api'
 import { useLogout } from '../auth/useLogout'
+import { useSwitchClub } from '../auth/useSwitchClub'
 import { MY_COPY as T } from './copy'
 
 function ClubBadges({ m }: { m: Membership }) {
@@ -39,6 +40,7 @@ export function MyInfo() {
   const { me, memberships } = session
   const navigate = useNavigate()
   const logout = useLogout()
+  const switchClub = useSwitchClub()
 
   const clubs = memberships.filter((m) => isClubMember(session, m.clubId))
   const lastClubId = readLastClubId()
@@ -51,11 +53,6 @@ export function MyInfo() {
     } catch {
       feedback.toast(COPY.unknownError, 'negative')
     }
-  }
-
-  const switchTo = (clubId: string) => {
-    saveLastClubId(clubId)
-    navigate(`/clubs/${clubId}`)
   }
 
   const confirmLogout = async () => {
@@ -135,7 +132,7 @@ export function MyInfo() {
             type="button"
             className="start-card start-way"
             aria-current={m.clubId === current?.clubId}
-            onClick={() => switchTo(m.clubId)}
+            onClick={() => void switchClub(m.id, m.clubId)}
           >
             <Typography variant="body1" weight="bold">
               {m.club.name}

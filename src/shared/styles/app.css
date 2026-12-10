@@ -736,3 +736,76 @@ body {
   gap: var(--spacing-8);
   margin-top: var(--spacing-8);
 }
+
+/* ---- Club switcher (COM-001 1, HOME-002) and inactive banner (G-08) ---- */
+
+.club-switch-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  padding: var(--spacing-8);
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.club-switch-trigger svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.club-switch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  min-width: 280px;
+}
+
+.club-switch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-height: 48px;
+  padding: 0 var(--spacing-12);
+  border: 0;
+  border-radius: var(--radius-8, 8px);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.club-switch-row[aria-current='true'] {
+  background: var(--semantic-background-neutral-secondary);
+}
+
+.club-switch-row svg {
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  fill: currentColor;
+}
+
+.club-switch-photo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border: 2px solid var(--semantic-line-neutral-tertiary);
+  border-radius: var(--radius-full);
+  object-fit: cover;
+}
+
+.club-inactive-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--spacing-8) var(--spacing-16);
+  background: var(--semantic-background-neutral-secondary);
+  color: var(--semantic-foreground-neutral-secondary);
+}

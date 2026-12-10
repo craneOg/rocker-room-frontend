@@ -42,8 +42,21 @@ export type Membership = {
 export const getMe = () => api.get<Me>(API_PATHS.me)
 // ponytail: first page only (the server default is 100, its maximum); page through if a user can
 // belong to more clubs than that.
-export const getMemberships = async () =>
-  (await api.get<{ items: Membership[] }>(API_PATHS.memberships)).items
+export type MembershipList = {
+  items: Membership[]
+  /** PENDING / INVITED counts (HOME-002). */
+  pendingCount: number
+  invitedCount: number
+}
+export const getMemberships = () =>
+  api.get<MembershipList>(API_PATHS.memberships)
+
+/** API-140: record the club as the last one viewed (the body is an empty object). */
+export const putLastViewed = (membershipId: string) =>
+  api.put<{ membershipId: string; lastViewedAt: string }>(
+    `${API_PATHS.memberships}/${membershipId}/last-viewed`,
+    {},
+  )
 
 /** Full-page navigation: the fixed authorize path only, nothing taken from the URL. */
 export const startKakaoLogin = () =>
