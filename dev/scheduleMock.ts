@@ -135,7 +135,7 @@ export function createScheduleMock() {
     res: ServerResponse,
     status: number,
     code: string,
-    details: { field?: string; reason?: string }[] = [],
+    details: { field?: string; reason?: string; message?: string }[] = [],
   ) => send(res, status, { error: { code, message: code, details } })
   const no = (...args: Parameters<typeof fail>) => {
     fail(...args)
