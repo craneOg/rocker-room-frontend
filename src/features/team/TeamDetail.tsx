@@ -260,21 +260,23 @@ export function TeamDetail() {
             T.leaderChanged,
           ),
       ])
-    items.push([
-      T.removeMember,
-      () => {
-        // T-10: the leader goes only after another member takes over.
-        if (m.isLeader)
-          void feedback.dialog({
-            title: T.leaderFirst,
-            confirmLabel: T.confirm,
-          })
-        else {
-          setRemoveSessions(false)
-          setRemoving(m)
-        }
-      },
-    ])
+    // UI-17: the applicant of a member's team application stays on it; only officers may remove them.
+    if (!m.isCreator || c.admin)
+      items.push([
+        T.removeMember,
+        () => {
+          // T-10: the leader goes only after another member takes over.
+          if (m.isLeader)
+            void feedback.dialog({
+              title: T.leaderFirst,
+              confirmLabel: T.confirm,
+            })
+          else {
+            setRemoveSessions(false)
+            setRemoving(m)
+          }
+        },
+      ])
     return items
   }
 

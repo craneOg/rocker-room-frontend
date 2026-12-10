@@ -10,7 +10,7 @@ import { Link, useNavigate } from 'react-router'
 import { COPY } from '../../shared/ui/copy'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { ReasonModal } from '../../shared/ui/ReasonModal'
-import { listMembers, listParts, type MemberDetail } from './api'
+import { listParts, type MemberDetail } from './api'
 import { MEMBER_COPY as T } from './copy'
 import {
   changeMemberStatus,
@@ -32,6 +32,7 @@ import {
 } from './manageCopy'
 import { ActionModal, RadioList, showRuleCopy } from './ManageBits'
 import { memberName } from './MemberBits'
+import { OfficerSelect, useOfficerCandidates } from './OfficerSuccessor'
 import { defaultLeaderPick, hasLeaderPicker } from './settingsApi'
 
 type Dialogs = 'status' | 'parts' | 'type' | 'withdraw' | null
@@ -351,26 +352,12 @@ function WithdrawDialog({ clubId, member, onClose, qc }: DialogProps) {
   const isSoleOfficer = data?.target.role === 'CLUB_ADMIN' && !!data.succession
   const needsOfficer = isSoleOfficer && candidateName !== null
   // Officer candidates: the preview names one person only, so the list comes from API-020.
-  const officers = useQuery({
-    queryKey: ['club-member', clubId, member.id, 'officer-candidates'],
-    // Every page: a candidate (the default one too) must not fall off the first 100.
-    queryFn: async ({ signal }) => {
-      const filter = { status: ['ACTIVE'], memberType: 'REGULAR' }
-      const first = await listMembers(clubId, filter, 0, signal, 100)
-      const rest = await Promise.all(
-        Array.from({ length: Math.max(first.totalPages - 1, 0) }, (_, i) =>
-          listMembers(clubId, filter, i + 1, signal, 100),
-        ),
-      )
-      return [first, ...rest].flatMap((p) => p.items)
-    },
-    enabled: needsOfficer,
-    gcTime: 0,
-  })
-  const [officerPick, setOfficerPick] = useState<string>()
-  const officerCandidates = (officers.data ?? []).filter(
-    (c) => c.role !== 'CLUB_ADMIN' && c.id !== member.id,
+  const { officers, candidates: officerCandidates } = useOfficerCandidates(
+    clubId,
+    member.id,
+    needsOfficer,
   )
+  const [officerPick, setOfficerPick] = useState<string>()
   const defaultOfficer = data?.succession?.candidateMembershipId ?? undefined
   const officerId = officerPick ?? defaultOfficer
   const pickedOfficer = officerCandidates.find((c) => c.id === officerId)
@@ -486,19 +473,11 @@ function WithdrawDialog({ clubId, member, onClose, qc }: DialogProps) {
                   {COPY.retry}
                 </Button>
               ) : null}
-              {officerCandidates.length > 1 ? (
-                <select
-                  aria-label={M.changeOfficerSuccessor}
-                  value={officerId}
-                  onChange={(e) => setOfficerPick(e.target.value)}
-                >
-                  {officerCandidates.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {memberName(c)}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
+              <OfficerSelect
+                candidates={officerCandidates}
+                value={officerId}
+                onChange={setOfficerPick}
+              />
             </li>
           ) : null}
         </ul>

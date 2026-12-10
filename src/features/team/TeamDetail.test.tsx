@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { COPY } from '../../shared/ui/copy'
 import {
@@ -485,6 +485,44 @@ describe('TEAM-002 for the leader of a draft', () => {
     await screen.findByText('송예림')
     expect(await screen.findByLabelText(T.teamMenu)).toBeTruthy()
     expect(screen.getByText(`+ ${T.addMember}`)).toBeTruthy()
+  })
+
+  it('does not offer 팀에서 빼기 on the applicant, but an officer still does (UI-17)', async () => {
+    const withCreator = () =>
+      teamDetail(
+        { status: 'DRAFT', source: 'SELF', leaderMembershipId: 'm9' },
+        [
+          tmember('501', 'm9', '송예림', { isLeader: true }),
+          tmember('502', '22', '김도윤', { isCreator: true }),
+        ],
+      )
+    open(URL, 'MEMBER', { [`GET ${T201}`]: withCreator })
+    await screen.findByText('김도윤')
+    const toggle = await screen.findByLabelText(`김도윤 ${T.rowMenu}`)
+    fireEvent.click(toggle)
+    const menu = within(toggle.parentElement as HTMLElement)
+    expect(await menu.findByRole('button', { name: T.makeLeader })).toBeTruthy()
+    expect(menu.queryByRole('button', { name: T.removeMember })).toBeNull()
+  })
+
+  it('offers 팀에서 빼기 on the applicant to an officer (UI-17)', async () => {
+    openAdmin({
+      [`GET ${T201}`]: () =>
+        teamDetail(
+          { status: 'DRAFT', source: 'SELF', leaderMembershipId: 'm9' },
+          [
+            tmember('501', 'm9', '송예림', { isLeader: true }),
+            tmember('502', '22', '김도윤', { isCreator: true }),
+          ],
+        ),
+    })
+    await screen.findByText('김도윤')
+    const toggle = await screen.findByLabelText(`김도윤 ${T.rowMenu}`)
+    fireEvent.click(toggle)
+    const menu = within(toggle.parentElement as HTMLElement)
+    expect(
+      await menu.findByRole('button', { name: T.removeMember }),
+    ).toBeTruthy()
   })
 
   it('cannot edit once the team is submitted', async () => {

@@ -27,6 +27,7 @@ afterEach(() => vi.useRealTimers())
 const NEW = '/clubs/10/performances/31/schedules/new'
 const EDIT = '/clubs/10/performances/31/schedules/401/edit'
 const VALIDATE = `${SCH}/validate`
+const COMMON = `${PERF}/availability/common`
 
 const preview =
   (warnings: unknown[] = []): Route =>
@@ -42,6 +43,15 @@ const preview =
 
 const rules = (extra: Record<string, Route> = {}) => ({
   [`POST ${VALIDATE}`]: preview(),
+  [`GET ${COMMON}`]: () =>
+    json({
+      participantCount: 0,
+      respondedCount: 0,
+      participants: [],
+      missingAvailabilityMemberIds: [],
+      slots: [],
+      warnings: [],
+    }),
   [`GET ${SCH}`]: () =>
     json({
       items: [
@@ -613,5 +623,109 @@ describe('SCHD-003 ScheduleForm (edit)', () => {
     await screen.findByText(T.attendees(2))
     fireEvent.click(saveButton())
     await screen.findByText(COPY.stateConflictTitle)
+  })
+})
+
+describe('SCHD-003 8 head-count (API-103)', () => {
+  const Q = `${NEW}?date=2026-10-15&start=18:00&end=19:00&teamIds=101`
+  const who = (id: string) => ({
+    performanceMemberId: id,
+    displayName: `이름${id}`,
+  })
+  const cell = (from: string, to: string, ids: string[]) => ({
+    startAt: `2026-10-15T${from}:00+09:00`,
+    endAt: `2026-10-15T${to}:00+09:00`,
+    availableCount: ids.length,
+    availableMembers: ids.map(who),
+  })
+  const answer = (slots: unknown[], extra: Record<string, unknown> = {}) => ({
+    [`GET ${COMMON}`]: () =>
+      json({
+        participantCount: 3,
+        respondedCount: 2,
+        participants: ['1', '2', '3'].map(who),
+        missingAvailabilityMemberIds: ['3'],
+        slots,
+        warnings: [],
+        ...extra,
+      }),
+  })
+
+  it('counts only who is free in every picked cell', async () => {
+    const { fetchMock } = await openNew(
+      answer([
+        cell('18:00', '18:30', ['1', '2']),
+        cell('18:30', '19:00', ['1']),
+      ]),
+      Q,
+    )
+    await screen.findByText(T.headcount(3, 1, 1, 1))
+    expect(
+      screen.getByText('3명 중 1명 가능 · 1명 불가 · 1명 미입력'),
+    ).toBeTruthy()
+    const url = new URL(callsTo(fetchMock, COMMON)[0]?.[0] ?? '', 'http://x')
+    expect(url.searchParams.get('from')).toBe('2026-10-15T18:00:00+09:00')
+    expect(url.searchParams.get('to')).toBe('2026-10-15T19:00:00+09:00')
+    expect(url.searchParams.get('teamIds')).toBe('101')
+  })
+
+  it('treats a cell missing from the answer as nobody and sends several teams and songs as CSV', async () => {
+    const { fetchMock } = await openNew(
+      answer([cell('18:00', '18:30', ['1', '2'])]),
+      Q,
+    )
+    await screen.findByText(T.headcount(3, 0, 2, 1))
+    pick('2팀')
+    pick('선정 곡')
+    await waitFor(() => {
+      const last = callsTo(fetchMock, COMMON).at(-1)?.[0] ?? ''
+      const q = new URL(last, 'http://x').searchParams
+      expect(q.get('teamIds')).toBe('101,102')
+      expect(q.get('songIds')).toBe('302')
+    })
+  })
+
+  it('links to AVAIL-002 with the target and asks nothing without a time or a target', async () => {
+    const { fetchMock } = await openNew(answer([]), `${NEW}?date=2026-10-15`)
+    await screen.findByText(`* ${T.targetRequired}`)
+    expect(callsTo(fetchMock, COMMON)).toHaveLength(0)
+    expect(
+      screen
+        .getByRole('link', { name: T.availabilityLink })
+        .getAttribute('href'),
+    ).toBe('/clubs/10/performances/31/availability/common')
+    pick('Crane Team')
+    pick('2팀')
+    pick('선정 곡')
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('link', { name: T.availabilityLink })
+          .getAttribute('href'),
+      ).toBe(
+        '/clubs/10/performances/31/availability/common?teamIds=101%2C102&songIds=302',
+      ),
+    )
+    select(T.endField, '19:00')
+    await screen.findByText(`* ${T.endBeforeStart}`)
+    const before = callsTo(fetchMock, COMMON).length
+    select(T.startField, '19:30')
+    expect(callsTo(fetchMock, COMMON)).toHaveLength(before)
+  })
+
+  it('falls back to the response count when the answer has no names', async () => {
+    await openNew(
+      {
+        [`GET ${COMMON}`]: () =>
+          json({
+            participantCount: 5,
+            respondedCount: 4,
+            slots: [],
+            warnings: [],
+          }),
+      },
+      Q,
+    )
+    await screen.findByText(T.headcountAnon(5, 4))
   })
 })

@@ -33,6 +33,7 @@ import { COPY } from '../shared/ui/copy'
 import { notFoundStore, warningsStore } from '../shared/ui/feedbackBus'
 import { EmptyState, NotFoundView } from '../shared/ui/StateViews'
 import { WarningBanner } from '../shared/ui/WarningBanner'
+import { ClubSwitcher, useCurrentMembership } from './ClubSwitcher'
 import type { RouteHandle } from './routes'
 
 const SERVICE_NAME = COPY.serviceName
@@ -139,6 +140,7 @@ export function AppShell() {
   const navigate = useNavigate()
   const matches = useMatches()
   const items = useNavItems()
+  const currentClub = useCurrentMembership()
   const notFound = notFoundStore.use()
   const warnings = warningsStore.use()
 
@@ -192,6 +194,7 @@ export function AppShell() {
         <Typography variant="heading2" weight="bold" className="sidenav-brand">
           {SERVICE_NAME}
         </Typography>
+        <ClubSwitcher variant="dropdown" />
         <nav className="sidenav-list">
           {items.map((item) => (
             <NavLink
@@ -226,12 +229,18 @@ export function AppShell() {
           </TopNavigation>
         ) : (
           <TopNavigation variant="display" trailingContent={<ThemeToggle />}>
-            {SERVICE_NAME}
+            {currentClub ? <ClubSwitcher variant="sheet" /> : SERVICE_NAME}
           </TopNavigation>
         )}
       </header>
 
       <main className="main" id="main">
+        {/* G-08 / COM-001 1: once for every club screen; sticks to the top of the scroll area. */}
+        {currentClub?.club.status === 'INACTIVE' ? (
+          <div className="club-inactive-banner" role="status">
+            <Typography variant="body2">{HOME_COPY.clubInactive}</Typography>
+          </div>
+        ) : null}
         <div className="main-inner">
           {content}
           <footer className="attribution">{COPY.attribution}</footer>

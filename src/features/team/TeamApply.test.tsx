@@ -323,6 +323,43 @@ describe('TEAM-004 saved application', () => {
     expect(screen.queryByLabelText(`송예림 ${T.rowMenu}`)).toBeNull()
   })
 
+  // UI-17: the creator of a member application can't be removed, even after the leader changes.
+  const withCreator = (creator?: boolean) =>
+    teamDetail(
+      {
+        status: 'DRAFT',
+        source: 'SELF',
+        leaderMembershipId: 'm9',
+        version: '2',
+      },
+      [
+        tmember('501', 'm9', '송예림', { isLeader: true }),
+        tmember('502', '22', '김도윤', {
+          participationStatus: 'APPLIED',
+          ...(creator === undefined ? {} : { isCreator: creator }),
+        }),
+      ],
+    )
+
+  it('hides the row menu of the creator from a leader who is not the creator', async () => {
+    openEdit(() => withCreator(true))
+    await screen.findByText('김도윤')
+    expect(screen.queryByLabelText(`김도윤 ${T.rowMenu}`)).toBeNull()
+  })
+
+  it('keeps the row menu when the server sends no isCreator', async () => {
+    openEdit(() => withCreator())
+    expect(await screen.findByLabelText(`김도윤 ${T.rowMenu}`)).toBeTruthy()
+  })
+
+  it('shows the creator row menu to an officer', async () => {
+    open(`${APPLY}?teamId=201`, 'CLUB_ADMIN', {
+      [`GET ${PERF}`]: OPEN,
+      [`GET ${T201}`]: () => withCreator(true),
+    })
+    expect(await screen.findByLabelText(`김도윤 ${T.rowMenu}`)).toBeTruthy()
+  })
+
   it('deletes the draft as a withdrawal after a confirmation', async () => {
     const { fetchMock } = openEdit(() => team(), {
       [`POST ${T201}/withdraw`]: () => mutation('3', { status: 'WITHDRAWN' }),

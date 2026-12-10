@@ -88,7 +88,9 @@ export function MyWithdrawal() {
             teamPicks[t.teamId] ??
             t.defaultMembershipId ??
             t.candidates[0]?.membershipId
-          return t.teamStatus === 'APPROVED' && membershipId
+          return t.teamStatus !== 'SUBMITTED' &&
+            t.teamStatus !== 'DRAFT' &&
+            membershipId
             ? [{ teamId: t.teamId, membershipId }]
             : []
         }),

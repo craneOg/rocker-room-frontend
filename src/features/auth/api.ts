@@ -42,8 +42,21 @@ export type Membership = {
 export const getMe = () => api.get<Me>(API_PATHS.me)
 // ponytail: first page only (the server default is 100, its maximum); page through if a user can
 // belong to more clubs than that.
-export const getMemberships = async () =>
-  (await api.get<{ items: Membership[] }>(API_PATHS.memberships)).items
+export type MembershipList = {
+  items: Membership[]
+  /** PENDING / INVITED counts (HOME-002). */
+  pendingCount: number
+  invitedCount: number
+}
+export const getMemberships = () =>
+  api.get<MembershipList>(API_PATHS.memberships)
+
+/** API-140: record the club as the last one viewed (the body is an empty object). */
+export const putLastViewed = (membershipId: string) =>
+  api.put<{ membershipId: string; lastViewedAt: string }>(
+    `${API_PATHS.memberships}/${membershipId}/last-viewed`,
+    {},
+  )
 
 /** Full-page navigation: the fixed authorize path only, nothing taken from the URL. */
 export const startKakaoLogin = () =>
@@ -57,7 +70,7 @@ export const exchangeLogin = () =>
     { skipRenewal: true },
   )
 
-export const logout = () => api.post<void>(API_PATHS.logout)
+export const logout = () => api.post<void>(API_PATHS.logout, {})
 
 export const checkHandle = (handle: string, signal?: AbortSignal) =>
   api.get<{ available: boolean }>(API_PATHS.handleAvailability, {
@@ -65,8 +78,11 @@ export const checkHandle = (handle: string, signal?: AbortSignal) =>
     signal,
   })
 
-export const saveProfile = (profile: { name: string; handle: string }) =>
-  api.patch<Me>(API_PATHS.me, profile)
+export const saveProfile = (profile: {
+  name: string
+  handle: string
+  profileImageUrl?: string | null
+}) => api.patch<Me>(API_PATHS.me, profile)
 
 /** API-008, partial: only the changed fields. `profileImageUrl` holds an API-129 key (null = default image). */
 export type ProfilePatch = {
@@ -92,10 +108,10 @@ export const respondToMembership = (
 ) => api.post<void>(membershipActionPath(m.clubId, m.id, action))
 
 export type RecoveryInfo = {
+  displayName: string
+  profileImageUrl: string | null
   withdrawnAt: string
-  expiresAt: string
-  name: string
-  profileImageUrl?: string | null
+  restorableUntil: string
 }
 
 /**
@@ -125,9 +141,9 @@ export const getRecoveryInfo = () =>
   recovery(api.get<RecoveryInfo>(API_PATHS.recoveryInfo, recoveryOpts))
 export const restoreProfile = () =>
   recovery(
-    api.post<{ success: boolean }>(API_PATHS.restore, undefined, recoveryOpts),
+    api.post<{ loginResult: string }>(API_PATHS.restore, {}, recoveryOpts),
   )
 export const startNewAccount = () =>
   recovery(
-    api.post<{ success: boolean }>(API_PATHS.startNew, undefined, recoveryOpts),
+    api.post<{ loginResult: string }>(API_PATHS.startNew, {}, recoveryOpts),
   )

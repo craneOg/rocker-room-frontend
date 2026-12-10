@@ -12,7 +12,11 @@ type Props = {
   clubId: string
   admins: AdminClubDetail['admins']
   loading: boolean
-  onSubmit: (reason: string, successorMembershipId: string) => void
+  onSubmit: (
+    reason: string,
+    successorMembershipId: string,
+    successorName: string,
+  ) => void
   onClose: () => void
 }
 
@@ -66,7 +70,9 @@ export function AdminReplaceAdmin({
       actionDisabled={disabled}
       loading={loading}
       onSubmit={() =>
-        step < last ? setStep(step + 1) : onSubmit(reason.trim(), successor)
+        step < last
+          ? setStep(step + 1)
+          : onSubmit(reason.trim(), successor, chosen ? name(chosen) : '')
       }
       onClose={onClose}
     >

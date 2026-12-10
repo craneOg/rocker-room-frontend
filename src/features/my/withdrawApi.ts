@@ -17,8 +17,8 @@ export type TeamTransfer = {
   teamId: string
   teamName: string
   performanceName: string
-  /** APPROVED: pick; SUBMITTED: automatic; DRAFT: deleted. */
-  teamStatus: 'APPROVED' | 'SUBMITTED' | 'DRAFT'
+  /** APPROVED, REJECTED, WITHDRAWN: pick; SUBMITTED: automatic; DRAFT: deleted. */
+  teamStatus: 'APPROVED' | 'SUBMITTED' | 'DRAFT' | 'REJECTED' | 'WITHDRAWN'
   defaultMembershipId: string | null
   candidates: Candidate[]
 }

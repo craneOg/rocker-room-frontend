@@ -377,7 +377,8 @@ function ApplyEdit({ c, teamId }: { c: Ctx; teamId: string }) {
                     </Typography>
                   )}
                 </div>
-                {draft && !me ? (
+                {/* UI-17: the creator of a member application can't be removed, even after the leader changes; officers are exempt. */}
+                {draft && !me && (!m.isCreator || c.admin) ? (
                   <details className="perf-menu">
                     <summary aria-label={`${m.displayName} ${T.rowMenu}`}>
                       {T.more}

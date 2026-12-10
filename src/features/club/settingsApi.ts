@@ -117,12 +117,14 @@ export type LeavePreview = {
 export const getLeavePreview = (clubId: string) =>
   api.get<LeavePreview>(`${club(clubId)}/memberships/me/leave-preview`)
 
-/** API-030 (self leave). No `successorMembershipId`: the server picks the earliest active member. */
+/** API-030 (self leave). `successorMembershipId` only when changed: otherwise the server's own pick stands. */
 export const leaveClub = (
   clubId: string,
   membershipId: string,
   teamLeaderSuccessors: { teamId: string; membershipId: string }[],
+  successorMembershipId?: string,
 ) =>
   api.post<unknown>(`${club(clubId)}/memberships/${membershipId}/withdraw`, {
     teamLeaderSuccessors,
+    successorMembershipId,
   })

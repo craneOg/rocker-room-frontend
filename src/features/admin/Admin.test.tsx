@@ -530,9 +530,10 @@ describe('SADM-003 AdminClubDetail', () => {
     })
   })
 
-  it('blocks the emergency replacement while any officer is active', async () => {
+  it('blocks the emergency replacement while two officers are active', async () => {
     open('/admin/clubs/10', {
-      [`GET ${D}`]: () => json(detail({ admins: [adminRow('21')] })),
+      [`GET ${D}`]: () =>
+        json(detail({ admins: [adminRow('21'), adminRow('22')] })),
     })
     const button = await screen.findByRole('button', { name: T.replace })
     expect(button.hasAttribute('disabled')).toBe(true)
@@ -604,11 +605,77 @@ describe('SADM-003 AdminClubDetail', () => {
     const run = await screen.findByRole('button', { name: T.replaceRun })
     expect(within(screen.getByRole('dialog')).getByText('임원21')).toBeTruthy()
     fireEvent.click(run)
-    await screen.findByText(T.replaced)
+    await screen.findByText(T.replaced('후보31'))
     expect(bodyOf(fetchMock, `${D}/replace-admin`)).toEqual({
       reason: '임원 연락 두절',
       newAdminMembershipId: '31',
     })
+  })
+
+  it('overrides the check when exactly one officer is active', async () => {
+    const fetchMock = open('/admin/clubs/10', {
+      [`GET ${D}`]: () => json(detail({ admins: [adminRow('21')] })),
+      [`GET /api/v1/clubs/10/memberships`]: () => page([member('31')]),
+      [`POST ${D}/replace-admin`]: () => json({ admins: [] }),
+    })
+    const button = await screen.findByRole('button', { name: T.replace })
+    expect(button.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(button)
+    await typeReason('계정 탈취 의심')
+    const next = () =>
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: T.replaceNext,
+      })
+    fireEvent.click(next())
+    await screen.findByText('후보31')
+    fireEvent.click(screen.getByLabelText(/후보31/))
+    fireEvent.click(next())
+    await screen.findByText(T.replaceRelease)
+    fireEvent.click(next())
+    fireEvent.click(await screen.findByRole('button', { name: T.replaceRun }))
+    await screen.findByText(T.replaced('후보31'))
+    expect(bodyOf(fetchMock, `${D}/replace-admin`)).toEqual({
+      reason: '계정 탈취 의심',
+      newAdminMembershipId: '31',
+      overrideActiveAdmin: true,
+    })
+  })
+
+  it('does not override when a second officer became active while the dialog was open', async () => {
+    let second = false
+    const fetchMock = open('/admin/clubs/10', {
+      [`GET ${D}`]: () =>
+        json(
+          detail({
+            admins: second
+              ? [adminRow('21'), adminRow('22')]
+              : [adminRow('21')],
+          }),
+        ),
+      [`GET /api/v1/clubs/10/memberships`]: () => page([member('31')]),
+      [`POST ${D}/replace-admin`]: () => json({ admins: [] }),
+    })
+    fireEvent.click(await screen.findByRole('button', { name: T.replace }))
+    await typeReason('계정 탈취 의심')
+    const next = () =>
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: T.replaceNext,
+      })
+    fireEvent.click(next())
+    await screen.findByText('후보31')
+    fireEvent.click(screen.getByLabelText(/후보31/))
+    fireEvent.click(next())
+    await screen.findByText(T.replaceRelease)
+    fireEvent.click(next())
+    const run = await screen.findByRole('button', { name: T.replaceRun })
+    second = true
+    fireEvent.click(run)
+    await waitFor(() =>
+      expect(bodyOf(fetchMock, `${D}/replace-admin`)).toEqual({
+        reason: '계정 탈취 의심',
+        newAdminMembershipId: '31',
+      }),
+    )
   })
 
   it('says so when there is nobody to appoint', async () => {

@@ -2,7 +2,7 @@ import { Button, Typography } from '@montage-ui/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import type { Membership } from '../auth/api'
+import type { Membership, MembershipList } from '../auth/api'
 import { isClubMember, useSession } from '../../shared/auth/session'
 import { COPY } from '../../shared/ui/copy'
 import { feedback } from '../../shared/ui/feedbackBus'
@@ -15,6 +15,8 @@ import {
   type LeavePreview,
 } from './settingsApi'
 import { SETTINGS_COPY as T } from './settingsCopy'
+import { memberName } from './MemberBits'
+import { OfficerSelect, useOfficerCandidates } from './OfficerSuccessor'
 import { LoadError } from './SettingsViews'
 
 const MEMBERSHIPS_KEY = ['me', 'memberships']
@@ -28,15 +30,23 @@ export function ClubLeave() {
   const session = useSession()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const club = session.memberships.find(
+  const membership = session.memberships.find(
     (m) => m.clubId === clubId && isClubMember(session, clubId),
   )
-  const clubName = club?.club.name ?? ''
+  const clubName = membership?.club.name ?? ''
   const key = ['club', clubId, 'leave-preview']
   const fetchPreview = () => getLeavePreview(clubId)
   const preview = useQuery({ queryKey: key, queryFn: fetchPreview })
   // teamId -> chosen successor; a team without a pick uses its default.
   const [picks, setPicks] = useState<Record<string, string>>({})
+  const [officerPick, setOfficerPick] = useState<string>()
+  const officerDefault =
+    preview.data?.succession?.candidateMembershipId ?? undefined
+  const { officers, candidates: officerCandidates } = useOfficerCandidates(
+    clubId,
+    membership?.id ?? '',
+    !!preview.data?.succession?.candidateName && !!membership,
+  )
 
   const left = useRef<Membership>(null)
   // Dropping the membership while this screen is still shown would turn it into a 404 view.
@@ -44,8 +54,10 @@ export function ClubLeave() {
     () => () => {
       const membership = left.current
       if (!membership) return
-      queryClient.setQueryData<Membership[]>(MEMBERSHIPS_KEY, (list) =>
-        list?.filter((m) => m.id !== membership.id),
+      queryClient.setQueryData<MembershipList>(
+        MEMBERSHIPS_KEY,
+        (d) =>
+          d && { ...d, items: d.items.filter((m) => m.id !== membership.id) },
       )
       void queryClient.invalidateQueries({ queryKey: MEMBERSHIPS_KEY })
     },
@@ -63,6 +75,8 @@ export function ClubLeave() {
           const membershipId = picks[t.teamId] ?? defaultLeaderPick(t)
           return membershipId ? [{ teamId: t.teamId, membershipId }] : []
         }),
+        // Sent only when changed: otherwise the server's own pick stands.
+        officerPick && officerPick !== officerDefault ? officerPick : undefined,
       ),
     onSuccess: (_, { membership }) => {
       const next = session.memberships.find(
@@ -80,7 +94,7 @@ export function ClubLeave() {
   })
 
   const confirmLeave = async (shown: LeavePreview) => {
-    if (!club) return
+    if (!membership) return
     const choice = await feedback.dialog({
       title: T.leaveConfirmTitle(clubName),
       cancelLabel: T.cancel,
@@ -101,6 +115,7 @@ export function ClubLeave() {
     }
     if (signature(fresh) !== signature(shown)) {
       setPicks({})
+      setOfficerPick(undefined)
       await feedback.dialog({
         title: T.leaveChangedTitle,
         description: T.leaveChangedDescription,
@@ -108,7 +123,7 @@ export function ClubLeave() {
       })
       return
     }
-    leave.mutate({ membership: club, data: fresh })
+    leave.mutate({ membership, data: fresh })
   }
 
   if (preview.isError)
@@ -122,6 +137,9 @@ export function ClubLeave() {
     )
 
   const successor = data.succession
+  const pickedOfficer = officerCandidates.find(
+    (c) => c.id === (officerPick ?? officerDefault),
+  )
   const leaderTeams = data.teamLeaderCandidates
   return (
     <div className="start" data-screen-id="CLUB-108">
@@ -153,7 +171,27 @@ export function ClubLeave() {
             {T.leaveSuccession}
           </Typography>
           {successor.candidateName ? (
-            <Typography variant="body1">{successor.candidateName}</Typography>
+            <>
+              <Typography variant="body1">
+                {pickedOfficer
+                  ? memberName(pickedOfficer)
+                  : successor.candidateName}
+              </Typography>
+              {officers.isError ? (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => void officers.refetch()}
+                >
+                  {COPY.retry}
+                </Button>
+              ) : null}
+              <OfficerSelect
+                candidates={officerCandidates}
+                value={officerPick ?? officerDefault}
+                onChange={setOfficerPick}
+              />
+            </>
           ) : (
             <Typography
               variant="body2"
@@ -222,7 +260,7 @@ export function ClubLeave() {
       <Button
         color="negative"
         size="large"
-        disabled={!club}
+        disabled={!membership}
         loading={leave.isPending}
         onClick={() => void confirmLeave(data)}
       >
