@@ -42,6 +42,7 @@ export function MyWithdrawal() {
   })
 
   const withdraw = useMutation({
+    mutationKey: ['me', 'withdrawal'],
     mutationFn: (body: WithdrawalBody) => withdrawService(body),
     // The server's restore deadline ("2027.02.17" in KST), not a client-side guess.
     onSuccess: (r) => setDoneFor(formatKstYmd(r.restorableUntil)),
