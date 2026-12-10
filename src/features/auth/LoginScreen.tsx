@@ -8,7 +8,7 @@ import {
   TextButton,
   Typography,
 } from '@montage-ui/core'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { COPY } from '../../shared/ui/copy'
 import { startKakaoLogin } from './api'
 import { AUTH_COPY as T } from './copy'
@@ -23,8 +23,8 @@ function StartButton() {
   )
 }
 
-/** AUTH-001: the only anonymous screen; every start button goes to Kakao login. */
-export function LoginScreen() {
+/** AUTH-001: the only anonymous screen; every start button goes to Kakao login. `banner`: the invite notice (0). */
+export function LoginScreen({ banner }: { banner?: ReactNode }) {
   const [sheetOpen, setSheetOpen] = useState(false)
   return (
     <div className="landing" data-screen-id="AUTH-001">
@@ -45,6 +45,8 @@ export function LoginScreen() {
           {T.login}
         </Button>
       </header>
+
+      {banner}
 
       <section className="landing-hero">
         <div className="landing-image">{T.heroImage}</div>

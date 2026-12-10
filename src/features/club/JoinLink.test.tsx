@@ -39,6 +39,13 @@ const preview = {
   canApply: true,
 }
 
+const PREVIEW = '/api/v1/invitations/preview'
+const anonymous = (route: Route) =>
+  stubApi({
+    [`GET ${API_PATHS.me}`]: () => apiError('UNAUTHENTICATED', 401),
+    [`POST ${PREVIEW}`]: route,
+  })
+
 const loggedIn = (extra: Record<string, Route> = {}, onboarding = false) =>
   stubApi({
     [`GET ${API_PATHS.me}`]: () => json(user(onboarding)),
@@ -80,7 +87,7 @@ describe('/join/{code} invite link', () => {
   })
 
   it('anonymous: shows the login screen and keeps the code', async () => {
-    stubApi({ [`GET ${API_PATHS.me}`]: () => apiError('UNAUTHENTICATED', 401) })
+    anonymous(() => apiError('NOT_FOUND', 404))
     renderApp('/join/ABCD234XYZ')
 
     await findScreen('AUTH-001')
@@ -127,5 +134,71 @@ describe('/join/{code} invite link', () => {
       expect(router.state.location.pathname).toBe('/join/ABCD234XYZ'),
     )
     await findScreen('CLUB-002')
+  })
+
+  describe('anonymous invite banner (AUTH-001 0)', () => {
+    it('200: shows the club and the invite text, sending the code in the body', async () => {
+      const fetchMock = anonymous(() =>
+        json({
+          name: 'Crane Band',
+          clubType: 'CLUB',
+          description: null,
+          profileImageUrl: 'https://cdn.test/c.png',
+          themeColor: null,
+        }),
+      )
+      renderApp('/join/abcd234xyz')
+
+      await screen.findByText(T.inviteFrom('Crane Band'))
+      expect(screen.getByText(T.inviteHint)).toBeTruthy()
+      expect(
+        document.querySelector('.invite-banner img')?.getAttribute('src'),
+      ).toBe('https://cdn.test/c.png')
+      const [, init] = callsTo(fetchMock, PREVIEW)[0]!
+      expect(JSON.parse(String(init?.body))).toEqual({ code: 'ABCD234XYZ' })
+    })
+
+    it('404: shows the expired notice', async () => {
+      anonymous(() => apiError('NOT_FOUND', 404))
+      renderApp('/join/ABCD234XYZ')
+
+      await screen.findByText(T.inviteGone)
+      expect(screen.queryByText(T.inviteHint)).toBeNull()
+    })
+
+    it('429 RATE_LIMITED: shows its own notice, not the expired one', async () => {
+      anonymous(
+        () =>
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 'RULE_VIOLATION',
+                message: 'x',
+                details: [{ field: 'request', reason: 'RATE_LIMITED' }],
+              },
+            }),
+            { status: 429 },
+          ),
+      )
+      renderApp('/join/ABCD234XYZ')
+
+      await screen.findByText(T.inviteLimited)
+      expect(screen.queryByText(T.inviteGone)).toBeNull()
+    })
+
+    it('a 401 on the preview is not retried after a token renewal', async () => {
+      const fetchMock = stubApi({
+        [`GET ${API_PATHS.me}`]: () => apiError('UNAUTHENTICATED', 401),
+        [`POST ${API_PATHS.tokenRenewal}`]: () =>
+          new Response(null, { status: 204 }),
+        [`POST ${PREVIEW}`]: () => apiError('UNAUTHENTICATED', 401),
+      })
+      renderApp('/join/ABCD234XYZ')
+
+      await findScreen('AUTH-001')
+      await waitFor(() => expect(callsTo(fetchMock, PREVIEW)).toHaveLength(1))
+      await new Promise((r) => setTimeout(r, 50))
+      expect(callsTo(fetchMock, PREVIEW)).toHaveLength(1)
+    })
   })
 })
