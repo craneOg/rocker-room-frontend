@@ -17,11 +17,12 @@ import { inviteOr } from '../../shared/lib/pendingInvite'
 import { COPY } from '../../shared/ui/copy'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { FormField } from '../../shared/ui/FormField'
-import { logout, saveProfile } from './api'
+import { logout, saveProfile, type ImageUpload } from './api'
 import { AUTH_COPY as T } from './copy'
+import { ProfilePhotoField } from './ProfilePhotoField'
 import { isNameValid, useHandleAvailability } from './useHandleAvailability'
 
-/** AUTH-002: name + handle. Photo upload and the action sheet are not built (image store undecided). */
+/** AUTH-002: photo, name and handle. The image store is R2: the FE only handles the `imageKey` of API-129. */
 export function Onboarding() {
   const { me } = useSession()
   const queryClient = useQueryClient()
@@ -30,10 +31,15 @@ export function Onboarding() {
   const [name, setName] = useState(me?.name ?? '')
   const [nameTouched, setNameTouched] = useState(false)
   const [handle, setHandle] = useState('')
+  // undefined: photo unchanged (the Kakao photo stays), null: default image, object: an uploaded photo.
+  const [upload, setUpload] = useState<ImageUpload | null>()
+  const [photoBusy, setPhotoBusy] = useState(false)
   // Consent is client-side only: the server stores no consent time (D-1), so it never enters the request.
   const [agreedTerms, setAgreedTerms] = useState(false)
   const [agreedPrivacy, setAgreedPrivacy] = useState(false)
   const agreed = agreedTerms && agreedPrivacy
+  const photo =
+    upload === undefined ? (me?.profileImageUrl ?? null) : upload?.previewUrl
 
   const trimmed = name.trim()
   const nameValid = isNameValid(trimmed)
@@ -96,8 +102,15 @@ export function Onboarding() {
       data-screen-id="AUTH-002"
       onSubmit={(e) => {
         e.preventDefault()
-        if (nameValid && available && agreed && !save.isPending)
-          save.mutate({ name: trimmed, handle })
+        if (nameValid && available && agreed && !photoBusy && !save.isPending)
+          save.mutate({
+            name: trimmed,
+            handle,
+            // Only when changed; null = default image.
+            ...(upload !== undefined && {
+              profileImageUrl: upload?.imageKey ?? null,
+            }),
+          })
       }}
     >
       <header className="onboarding-top">
@@ -122,13 +135,14 @@ export function Onboarding() {
         </IconButton>
       </header>
 
-      <div className="profile-photo" role="img" aria-label={T.profilePhoto}>
-        {me?.profileImageUrl ? (
-          <img src={me.profileImageUrl} alt="" />
-        ) : (
-          <span>{trimmed.charAt(0)}</span>
-        )}
-      </div>
+      <ProfilePhotoField
+        photo={photo}
+        initial={trimmed.charAt(0)}
+        variant="overlay"
+        onUploaded={setUpload}
+        onReset={() => setUpload(null)}
+        onBusyChange={setPhotoBusy}
+      />
 
       <FormField
         label={T.name}
@@ -203,7 +217,7 @@ export function Onboarding() {
         size="large"
         fullWidth
         loading={save.isPending}
-        disabled={!nameValid || !available || !agreed}
+        disabled={!nameValid || !available || !agreed || photoBusy}
       >
         {T.submit}
       </Button>
