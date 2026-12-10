@@ -12,6 +12,7 @@ import {
   stubApi,
   type Route,
 } from '../../test/harness'
+import { MANAGE_COPY } from './manageCopy'
 import { SETTINGS_COPY as T } from './settingsCopy'
 
 setupDom()
@@ -101,6 +102,9 @@ function openScreen(
         items: left ? memberships.filter((m) => m !== crane) : memberships,
       }),
     [`GET ${PREVIEW}`]: () => json(preview()),
+    // API-020: officer candidates (none by default).
+    [`GET /api/v1/clubs/10/memberships`]: () =>
+      json({ items: [], page: 0, size: 100, totalElements: 0, totalPages: 1 }),
     [`POST ${WITHDRAW}`]: () => {
       left = true
       return json({ resource: {}, warnings: [], effects: {} })
@@ -129,6 +133,46 @@ describe('CLUB-108 ClubLeave', () => {
     expect(screen.getByText('김하늘', { selector: 'p, span' })).toBeTruthy()
     const select = screen.getByRole('combobox') as HTMLSelectElement
     expect(select.value).toBe('23') // the earliest member is the default
+  })
+
+  it('sends the officer successor picked among the active regular members', async () => {
+    const m = (id: string, name: string, role = 'MEMBER') => ({
+      id,
+      displayName: name,
+      userName: `${name}-서비스`,
+      memberType: 'REGULAR',
+      role,
+      status: 'ACTIVE',
+      profileImageUrl: null,
+      parts: [],
+    })
+    const { fetchMock } = openScreen({
+      [`GET /api/v1/clubs/10/memberships`]: () =>
+        json({
+          items: [
+            m('21', '송예림', 'CLUB_ADMIN'),
+            m('23', '김하늘'),
+            m('25', '이도윤'),
+            m('26', '박관리', 'CLUB_ADMIN'),
+          ],
+          page: 0,
+          size: 100,
+          totalElements: 4,
+          totalPages: 1,
+        }),
+    })
+    const select = await screen.findByRole('combobox', {
+      name: MANAGE_COPY.changeOfficerSuccessor,
+    })
+    expect(
+      Array.from(select.querySelectorAll('option')).map((o) => o.value),
+    ).toEqual(['23', '25'])
+    fireEvent.change(select, { target: { value: '25' } })
+    fireEvent.click(leaveButton())
+    await screen.findByText(T.leaveConfirmTitle('Crane Band'))
+    confirmInDialog()
+    await waitFor(() => expect(callsTo(fetchMock, WITHDRAW)).toHaveLength(1))
+    expect(sentBody(fetchMock)).toMatchObject({ successorMembershipId: '25' })
   })
 
   it('hides the succession area when nothing applies', async () => {
