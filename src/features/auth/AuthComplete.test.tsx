@@ -37,10 +37,10 @@ function loginApi(opts: { restore?: boolean; me?: object } = {}) {
     [`GET ${API_PATHS.memberships}`]: () => json({ items: [] }),
     [`GET ${API_PATHS.recoveryInfo}`]: () =>
       json({
-        withdrawnAt: '2026-09-01T12:00:00+09:00',
-        expiresAt: '2026-11-30T12:00:00+09:00',
-        name: '송예림',
+        displayName: '송예림',
         profileImageUrl: null,
+        withdrawnAt: '2026-09-01T12:00:00+09:00',
+        restorableUntil: '2026-11-30T12:00:00+09:00',
       }),
     [`POST ${API_PATHS.exchange}`]: () => {
       // A withdrawn account gets the recovery-choice cookie only, never a session.

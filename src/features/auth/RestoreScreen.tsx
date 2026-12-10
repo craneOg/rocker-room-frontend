@@ -3,14 +3,12 @@ import { IconClose } from '@montage-ui/icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
-import { setSignedIn } from '../../shared/api/client'
 import { isApiError, isRestorationCookieInvalid } from '../../shared/api/errors'
 import { formatKstYmd } from '../../shared/lib/time'
 import { COPY } from '../../shared/ui/copy'
 import { feedback } from '../../shared/ui/feedbackBus'
 import {
   getRecoveryInfo,
-  logout,
   NotRestorableError,
   restoreProfile,
   startNewAccount,
@@ -24,6 +22,9 @@ export function RestoreScreen() {
 
   // Cookie gone or used (401), or nothing left to restore (409): the choice cannot continue,
   // so say why and go back to the login screen. Returns false for any other error.
+  // API-132·133: both end at AUTH-002 (the handle is not restored, U-10), whatever loginResult says.
+  const goNext = () => navigate('/onboarding', { replace: true })
+
   const leaveIfOver = (e: unknown) => {
     const expired = isRestorationCookieInvalid(e)
     if (!expired && !(e instanceof NotRestorableError)) return false
@@ -49,15 +50,11 @@ export function RestoreScreen() {
   }, [error])
 
   const restore = useMutation({
-    mutationFn: async () => {
-      const res = await restoreProfile()
-      if (!res.success) throw new Error('RESTORE_FAILED')
-      return res
-    },
+    mutationFn: restoreProfile,
     onSuccess: async () => {
       feedback.toast(T.restoreWelcome)
       await queryClient.invalidateQueries({ queryKey: ['me'] })
-      navigate('/onboarding', { replace: true })
+      goNext()
     },
     onError: (e) => {
       if (leaveIfOver(e)) return
@@ -66,14 +63,10 @@ export function RestoreScreen() {
   })
 
   const startNew = useMutation({
-    mutationFn: async () => {
-      const res = await startNewAccount()
-      if (!res.success) throw new Error('START_NEW_FAILED')
-      return res
-    },
+    mutationFn: startNewAccount,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['me'] })
-      navigate('/onboarding', { replace: true })
+      goNext()
     },
     onError: (e) => {
       if (leaveIfOver(e)) return
@@ -81,16 +74,8 @@ export function RestoreScreen() {
     },
   })
 
-  const leave = useMutation({
-    mutationFn: logout,
-    onSuccess: async () => {
-      setSignedIn(false)
-      await queryClient.resetQueries()
-      navigate('/', { replace: true })
-    },
-  })
-
-  const onClose = () => leave.mutate()
+  // No session exists on this screen (only the choice cookie), so leaving needs no logout call.
+  const onClose = () => navigate('/', { replace: true })
 
   const onConfirmStartNew = async () => {
     const choice = await feedback.dialog({
@@ -103,7 +88,7 @@ export function RestoreScreen() {
     if (choice === 'confirm') startNew.mutate()
   }
 
-  const isPending = restore.isPending || startNew.isPending || leave.isPending
+  const isPending = restore.isPending || startNew.isPending
 
   if (isLoading) {
     return (
@@ -130,7 +115,6 @@ export function RestoreScreen() {
             size="medium"
             variant="outlined"
             color="assistive"
-            disabled={leave.isPending}
             onClick={onClose}
           >
             {T.leave}
@@ -141,7 +125,7 @@ export function RestoreScreen() {
   }
 
   const withdrawnDay = formatKstYmd(info.withdrawnAt)
-  const expiresDay = formatKstYmd(info.expiresAt)
+  const expiresDay = formatKstYmd(info.restorableUntil)
 
   return (
     <div className="restore" data-screen-id="AUTH-004">
@@ -173,11 +157,11 @@ export function RestoreScreen() {
           {info.profileImageUrl ? (
             <img src={info.profileImageUrl} alt="" />
           ) : (
-            <span>{info.name.charAt(0)}</span>
+            <span>{info.displayName.charAt(0)}</span>
           )}
         </div>
         <Typography variant="body1" weight="bold">
-          {info.name}
+          {info.displayName}
         </Typography>
       </section>
 

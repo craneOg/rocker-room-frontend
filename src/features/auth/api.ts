@@ -92,10 +92,10 @@ export const respondToMembership = (
 ) => api.post<void>(membershipActionPath(m.clubId, m.id, action))
 
 export type RecoveryInfo = {
+  displayName: string
+  profileImageUrl: string | null
   withdrawnAt: string
-  expiresAt: string
-  name: string
-  profileImageUrl?: string | null
+  restorableUntil: string
 }
 
 /**
@@ -125,9 +125,9 @@ export const getRecoveryInfo = () =>
   recovery(api.get<RecoveryInfo>(API_PATHS.recoveryInfo, recoveryOpts))
 export const restoreProfile = () =>
   recovery(
-    api.post<{ success: boolean }>(API_PATHS.restore, undefined, recoveryOpts),
+    api.post<{ loginResult: string }>(API_PATHS.restore, {}, recoveryOpts),
   )
 export const startNewAccount = () =>
   recovery(
-    api.post<{ success: boolean }>(API_PATHS.startNew, undefined, recoveryOpts),
+    api.post<{ loginResult: string }>(API_PATHS.startNew, {}, recoveryOpts),
   )
