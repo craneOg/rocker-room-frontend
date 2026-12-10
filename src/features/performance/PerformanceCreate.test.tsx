@@ -168,7 +168,7 @@ describe('PERF-002 PerformanceCreate', () => {
             error: {
               code: 'VALIDATION_ERROR',
               message: 'x',
-              details: [{ field: 'title', message: '이미 있는 이름이에요' }],
+              details: [{ field: 'title', reason: 'INVALID_VALUE' }],
             },
           }),
           { status: 400 },
@@ -177,7 +177,7 @@ describe('PERF-002 PerformanceCreate', () => {
     await fillBasic()
     fireEvent.click(nextButton())
     fireEvent.click(await screen.findByRole('button', { name: T.create }))
-    await screen.findByText('* 이미 있는 이름이에요')
+    await screen.findByText('* 입력한 내용을 확인해 주세요')
     expect(screen.getByPlaceholderText(T.titlePlaceholder)).toBeTruthy()
   })
 

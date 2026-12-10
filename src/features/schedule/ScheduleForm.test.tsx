@@ -400,7 +400,7 @@ describe('SCHD-003 ScheduleForm (create)', () => {
             error: {
               code: 'VALIDATION_ERROR',
               message: 'x',
-              details: [{ field: 'title', message: '100자 이하로 써 주세요' }],
+              details: [{ field: 'title', reason: 'INVALID_VALUE' }],
             },
           }),
           { status: 400 },
@@ -409,7 +409,7 @@ describe('SCHD-003 ScheduleForm (create)', () => {
     pick('Crane Team')
     await screen.findByText(T.attendees(2))
     fireEvent.click(saveButton())
-    await screen.findByText('* 100자 이하로 써 주세요')
+    await screen.findByText('* 입력한 내용을 확인해 주세요')
   })
 
   it('a finished or canceled performance takes no schedule (E-01)', async () => {

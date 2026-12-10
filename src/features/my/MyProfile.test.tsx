@@ -34,13 +34,13 @@ const user = (over = {}) => ({
   ...over,
 })
 
-const validation = (field: string, message: string) =>
+const validation = (field: string, reason: string) =>
   new Response(
     JSON.stringify({
       error: {
         code: 'VALIDATION_ERROR',
         message: 'x',
-        details: [{ field, message }],
+        details: [{ field, reason }],
       },
     }),
     { status: 400 },
@@ -180,16 +180,18 @@ describe('MY-002 MyProfile', () => {
 
   it('shows a server field error next to the field only for the submitted value', async () => {
     openProfile(user(), {
-      [`PATCH ${API_PATHS.me}`]: () => validation('name', 'server says no'),
+      [`PATCH ${API_PATHS.me}`]: () => validation('name', 'INVALID_VALUE'),
     })
     await findScreen('MY-002')
     type(nameInput(), '새 이름')
     await waitFor(() => expect(saveDisabled()).toBe(false))
     fireEvent.click(submit())
-    expect(await screen.findByText('* server says no')).toBeTruthy()
+    expect(
+      await screen.findByText('* 입력한 내용을 확인해 주세요'),
+    ).toBeTruthy()
     type(nameInput(), '다른 이름')
     await waitFor(() =>
-      expect(screen.queryByText('* server says no')).toBeNull(),
+      expect(screen.queryByText('* 입력한 내용을 확인해 주세요')).toBeNull(),
     )
   })
 

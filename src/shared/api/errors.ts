@@ -97,12 +97,15 @@ export function isRestorationCookieInvalid(e: unknown): boolean {
   )
 }
 
-/** VALIDATION_ERROR details -> `{fieldName: message}` for input helper text. */
+// COM-003 1 (confirmed 2026-12-10): a VALIDATION_ERROR reason without its own helper text shows this common copy.
+const FIELD_ERROR_FALLBACK = '입력한 내용을 확인해 주세요'
+
+/** VALIDATION_ERROR details[{field, reason}] -> `{fieldName: helper text}`. */
 export function fieldErrors(error: unknown): Record<string, string> {
   if (!isApiError(error, 'VALIDATION_ERROR')) return {}
   const result: Record<string, string> = {}
   for (const d of error.details) {
-    if (d.field && !(d.field in result)) result[d.field] = d.message ?? ''
+    if (d.field && !(d.field in result)) result[d.field] = FIELD_ERROR_FALLBACK
   }
   return result
 }

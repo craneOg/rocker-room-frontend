@@ -175,9 +175,7 @@ describe('SONG-002 as a member', () => {
               error: {
                 code: 'VALIDATION_ERROR',
                 message: 'x',
-                details: [
-                  { field: 'referenceUrl', message: '주소를 확인해 주세요' },
-                ],
+                details: [{ field: 'referenceUrl', reason: 'INVALID_VALUE' }],
               },
             }),
             { status: 400 },
@@ -186,7 +184,7 @@ describe('SONG-002 as a member', () => {
     })
     await type(T.fieldTitle, '곡')
     await submit()
-    await screen.findByText('* 주소를 확인해 주세요')
+    await screen.findByText('* 입력한 내용을 확인해 주세요')
   })
 
   it('drops the server error of a field once it is edited', async () => {
@@ -198,9 +196,7 @@ describe('SONG-002 as a member', () => {
               error: {
                 code: 'VALIDATION_ERROR',
                 message: 'x',
-                details: [
-                  { field: 'referenceUrl', message: '주소를 확인해 주세요' },
-                ],
+                details: [{ field: 'referenceUrl', reason: 'INVALID_VALUE' }],
               },
             }),
             { status: 400 },
@@ -209,10 +205,10 @@ describe('SONG-002 as a member', () => {
     })
     await type(T.fieldTitle, '곡')
     await submit()
-    await screen.findByText('* 주소를 확인해 주세요')
+    await screen.findByText('* 입력한 내용을 확인해 주세요')
     await type(T.fieldLink, 'https://example.com/fixed')
     await waitFor(() =>
-      expect(screen.queryByText('* 주소를 확인해 주세요')).toBeNull(),
+      expect(screen.queryByText('* 입력한 내용을 확인해 주세요')).toBeNull(),
     )
   })
 
