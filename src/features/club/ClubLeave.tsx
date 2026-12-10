@@ -2,7 +2,7 @@ import { Button, Typography } from '@montage-ui/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import type { Membership } from '../auth/api'
+import type { Membership, MembershipList } from '../auth/api'
 import { isClubMember, useSession } from '../../shared/auth/session'
 import { COPY } from '../../shared/ui/copy'
 import { feedback } from '../../shared/ui/feedbackBus'
@@ -44,8 +44,10 @@ export function ClubLeave() {
     () => () => {
       const membership = left.current
       if (!membership) return
-      queryClient.setQueryData<Membership[]>(MEMBERSHIPS_KEY, (list) =>
-        list?.filter((m) => m.id !== membership.id),
+      queryClient.setQueryData<MembershipList>(
+        MEMBERSHIPS_KEY,
+        (d) =>
+          d && { ...d, items: d.items.filter((m) => m.id !== membership.id) },
       )
       void queryClient.invalidateQueries({ queryKey: MEMBERSHIPS_KEY })
     },
