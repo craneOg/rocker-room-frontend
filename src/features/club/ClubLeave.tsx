@@ -30,10 +30,10 @@ export function ClubLeave() {
   const session = useSession()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const club = session.memberships.find(
+  const membership = session.memberships.find(
     (m) => m.clubId === clubId && isClubMember(session, clubId),
   )
-  const clubName = club?.club.name ?? ''
+  const clubName = membership?.club.name ?? ''
   const key = ['club', clubId, 'leave-preview']
   const fetchPreview = () => getLeavePreview(clubId)
   const preview = useQuery({ queryKey: key, queryFn: fetchPreview })
@@ -44,8 +44,8 @@ export function ClubLeave() {
     preview.data?.succession?.candidateMembershipId ?? undefined
   const { officers, candidates: officerCandidates } = useOfficerCandidates(
     clubId,
-    club?.id ?? '',
-    !!preview.data?.succession?.candidateName && !!club,
+    membership?.id ?? '',
+    !!preview.data?.succession?.candidateName && !!membership,
   )
 
   const left = useRef<Membership>(null)
@@ -92,7 +92,7 @@ export function ClubLeave() {
   })
 
   const confirmLeave = async (shown: LeavePreview) => {
-    if (!club) return
+    if (!membership) return
     const choice = await feedback.dialog({
       title: T.leaveConfirmTitle(clubName),
       cancelLabel: T.cancel,
@@ -121,7 +121,7 @@ export function ClubLeave() {
       })
       return
     }
-    leave.mutate({ membership: club, data: fresh })
+    leave.mutate({ membership, data: fresh })
   }
 
   if (preview.isError)
@@ -258,7 +258,7 @@ export function ClubLeave() {
       <Button
         color="negative"
         size="large"
-        disabled={!club}
+        disabled={!membership}
         loading={leave.isPending}
         onClick={() => void confirmLeave(data)}
       >
