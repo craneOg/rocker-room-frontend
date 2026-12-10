@@ -285,7 +285,7 @@ export function Setlist() {
             })}
           </ol>
 
-          {admin && writable && view.unplaced.length > 0 ? (
+          {admin && view.unplaced.length > 0 ? (
             <section className="setlist-unplaced">
               <Typography variant="body1" weight="bold">
                 {status === 'DRAFT' || status === 'ACTIVE'
@@ -347,7 +347,7 @@ export function Setlist() {
         </>
       ) : null}
 
-      {draft ? (
+      {draft && editable ? (
         <div className="setlist-bar" role="group" aria-label={T.edit}>
           <Button
             variant="outlined"
@@ -357,18 +357,22 @@ export function Setlist() {
           >
             {T.cancel}
           </Button>
-          <Button
-            loading={save.isPending}
-            disabled={!dirty}
-            onClick={() => (locked ? setAsking(true) : save.mutate(undefined))}
-          >
-            {T.save}
-          </Button>
+          {editable ? (
+            <Button
+              loading={save.isPending}
+              disabled={!dirty}
+              onClick={() =>
+                locked ? setAsking(true) : save.mutate(undefined)
+              }
+            >
+              {T.save}
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
       <ReasonModal
-        open={asking}
+        open={asking && editable}
         title={T.reasonTitle}
         description={T.reasonDescription}
         actionLabel={T.save}

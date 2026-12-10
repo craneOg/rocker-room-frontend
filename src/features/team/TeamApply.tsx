@@ -229,12 +229,18 @@ function ApplyEdit({ c, teamId }: { c: Ctx; teamId: string }) {
 
   const { team, members } = d
   const iAmLeader = team.leaderMembershipId === c.myMembershipId
+  const isDraft = team.status === 'DRAFT' && iAmLeader
+  const teamOpen = canMemberWrite(
+    c.writable,
+    c.perf?.status,
+    'team',
+    c.policy?.teamApplicationState ?? 'DISABLED',
+    c.policy?.teamApplicationDeadline ?? null,
+  )
+  const activeWritable = c.writable && c.perf?.status === 'ACTIVE'
+  const canWithdraw = isDraft && activeWritable
   // A finished performance keeps its applications as a record only.
-  const draft =
-    team.status === 'DRAFT' &&
-    iAmLeader &&
-    c.writable &&
-    c.perf?.status === 'ACTIVE'
+  const draft = team.status === 'DRAFT' && iAmLeader && teamOpen
   const name = typed ?? team.name
   const call = {
     clubId: c.clubId,
@@ -513,7 +519,17 @@ function ApplyEdit({ c, teamId }: { c: Ctx; teamId: string }) {
               </Button>
             </>
           ) : null}
-          {team.status === 'SUBMITTED' ? (
+          {canWithdraw && !draft ? (
+            <Button
+              variant="outlined"
+              color="assistive"
+              loading={write.isPending}
+              onClick={() => void withdraw()}
+            >
+              {T.deleteDraft}
+            </Button>
+          ) : null}
+          {team.status === 'SUBMITTED' && activeWritable ? (
             <>
               <Button
                 variant="outlined"
@@ -529,7 +545,7 @@ function ApplyEdit({ c, teamId }: { c: Ctx; teamId: string }) {
             </>
           ) : null}
           {(team.status === 'REJECTED' || team.status === 'WITHDRAWN') &&
-          c.perf?.status === 'ACTIVE' ? (
+          activeWritable ? (
             <Button
               loading={write.isPending}
               onClick={() => go('reopen', T.reopened)}

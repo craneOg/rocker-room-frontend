@@ -71,6 +71,8 @@ export function ClubOverview() {
   const c = club.data
   // A GUEST's club answer has no status: the session's membership carries it too.
   const status = 'status' in c ? c.status : own?.club.status
+  const canEditClub =
+    admin && (status !== 'INACTIVE' || session.me?.isSuperAdmin === true)
   const base = `/clubs/${clubId}`
   const myExtra = mine.data
     ? [memberName(mine.data), ...mine.data.parts.map((p) => p.name)].join(' · ')
@@ -118,7 +120,7 @@ export function ClubOverview() {
             {status === 'INACTIVE' ? T.inactive : T.statusActive}
           </Typography>
         </div>
-        {admin && writable ? (
+        {canEditClub && writable ? (
           <Button
             size="small"
             variant="outlined"
@@ -129,7 +131,7 @@ export function ClubOverview() {
           </Button>
         ) : null}
       </section>
-      {editing && 'status' in c ? (
+      {editing && 'status' in c && canEditClub && writable ? (
         <ClubEditModal club={c} onClose={() => setEditing(false)} />
       ) : null}
 

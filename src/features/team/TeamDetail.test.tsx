@@ -481,7 +481,10 @@ describe('TEAM-002 for the leader of a draft', () => {
     ])
 
   it('can edit while the performance is ACTIVE', async () => {
-    open(URL, 'MEMBER', { [`GET ${T201}`]: draft })
+    open(URL, 'MEMBER', {
+      [`GET ${PERF}`]: () => withTeamPolicy('OPEN'),
+      [`GET ${T201}`]: draft,
+    })
     await screen.findByText('송예림')
     expect(await screen.findByLabelText(T.teamMenu)).toBeTruthy()
     expect(screen.getByText(`+ ${T.addMember}`)).toBeTruthy()
@@ -496,7 +499,10 @@ describe('TEAM-002 for the leader of a draft', () => {
           tmember('502', '22', '김도윤', { isCreator: true }),
         ],
       )
-    open(URL, 'MEMBER', { [`GET ${T201}`]: withCreator })
+    open(URL, 'MEMBER', {
+      [`GET ${PERF}`]: () => withTeamPolicy('OPEN'),
+      [`GET ${T201}`]: withCreator,
+    })
     await screen.findByText('김도윤')
     const toggle = await screen.findByLabelText(`김도윤 ${T.rowMenu}`)
     fireEvent.click(toggle)

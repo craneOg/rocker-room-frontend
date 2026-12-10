@@ -41,6 +41,7 @@ function ProxySheet({
   cell,
   board,
   ctx,
+  editable,
   onClose,
 }: {
   ids: { clubId: string; performanceId: string }
@@ -48,6 +49,7 @@ function ProxySheet({
   cell: Cell
   board: EvaluationBoard
   ctx: ReturnType<typeof useSongContext>
+  editable: boolean
   onClose: () => void
 }) {
   const qc = useQueryClient()
@@ -128,9 +130,11 @@ function ProxySheet({
       title={T.proxyTitle(cell.displayName)}
       actionLabel={T.save}
       loading={run.isPending}
-      actionDisabled={!ready}
+      actionDisabled={!ready || !editable}
       onClose={onClose}
-      onSubmit={() => run.mutate()}
+      onSubmit={() => {
+        if (editable) run.mutate()
+      }}
     >
       <Typography variant="body2" weight="bold">
         {cell.title}
@@ -200,7 +204,9 @@ function ProxySheet({
           variant="outlined"
           color="assistive"
           loading={cancel.isPending}
-          onClick={() => cancel.mutate()}
+          onClick={() => {
+            if (editable) cancel.mutate()
+          }}
         >
           {T.proxyCancel}
         </Button>
@@ -418,13 +424,14 @@ export function SongStatus() {
         </>
       ) : null}
 
-      {cell && b ? (
+      {cell && b && open ? (
         <ProxySheet
           ids={{ clubId, performanceId }}
           tab={tab}
           cell={cell}
           board={b}
           ctx={ctx}
+          editable={open}
           onClose={() => setCell(undefined)}
         />
       ) : null}

@@ -192,7 +192,7 @@ export function PartSettings() {
               setDragIndex(undefined)
             }}
           >
-            {editing?.id === part.id ? (
+            {writable && editing?.id === part.id ? (
               <form
                 className="club-code-row"
                 onSubmit={(e) =>
@@ -326,18 +326,20 @@ export function PartSettings() {
               <Button type="submit" size="large" loading={create.isPending}>
                 {T.save}
               </Button>
-              <Button
-                type="button"
-                size="large"
-                variant="outlined"
-                color="assistive"
-                onClick={() => {
-                  setAdding(null)
-                  setError(undefined)
-                }}
-              >
-                {T.cancel}
-              </Button>
+              {writable ? (
+                <Button
+                  type="button"
+                  size="large"
+                  variant="outlined"
+                  color="assistive"
+                  onClick={() => {
+                    setAdding(null)
+                    setError(undefined)
+                  }}
+                >
+                  {T.cancel}
+                </Button>
+              ) : null}
             </form>
           )}
         </section>
@@ -363,15 +365,17 @@ export function PartSettings() {
                   {T.members(part.memberCount ?? 0)}
                 </Typography>
               </div>
-              <Button
-                size="small"
-                variant="outlined"
-                color="assistive"
-                disabled={setActive.isPending}
-                onClick={() => setActive.mutate({ part, isActive: true })}
-              >
-                {T.reactivate}
-              </Button>
+              {writable ? (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="assistive"
+                  disabled={setActive.isPending}
+                  onClick={() => setActive.mutate({ part, isActive: true })}
+                >
+                  {T.reactivate}
+                </Button>
+              ) : null}
             </article>
           ))}
         </details>

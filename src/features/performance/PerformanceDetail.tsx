@@ -459,7 +459,7 @@ export function PerformanceDetail() {
         guestLike={guestLike}
         typeKnown={typeKnown}
         applicationOpen={applicationOpen}
-        actionable={active}
+        actionable={active && writable}
         base={base}
         onApply={() => setSheet('apply')}
         onWithdraw={() => setSheet('withdraw')}

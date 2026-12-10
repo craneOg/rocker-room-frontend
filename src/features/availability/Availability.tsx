@@ -300,46 +300,48 @@ export function Availability() {
           ) : (
             <>
               <WeekNav monday={week.monday} prev={week.prev} next={week.next} />
-              <div className="avail-tools">
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="assistive"
-                  aria-pressed={fullRange}
-                  onClick={() => setFullRange((v) => !v)}
-                >
-                  {`${T.fullRange} ${fullRange ? T.fullRangeOn : T.fullRangeOff}`}
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="assistive"
-                  disabled={!canEdit}
-                  onClick={() => set(clearWeek(working, week.monday))}
-                >
-                  {T.clearWeek}
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="assistive"
-                  disabled={!canEdit || week.index === 0}
-                  onClick={() =>
-                    set(copyPreviousWeek(working, week.monday, season))
-                  }
-                >
-                  {T.copyPrevious}
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="assistive"
-                  disabled={!canEdit}
-                  onClick={() => setRepeating(true)}
-                >
-                  {T.repeat}
-                </Button>
-              </div>
+              {writable ? (
+                <div className="avail-tools">
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="assistive"
+                    aria-pressed={fullRange}
+                    onClick={() => setFullRange((v) => !v)}
+                  >
+                    {`${T.fullRange} ${fullRange ? T.fullRangeOn : T.fullRangeOff}`}
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="assistive"
+                    disabled={!canEdit}
+                    onClick={() => set(clearWeek(working, week.monday))}
+                  >
+                    {T.clearWeek}
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="assistive"
+                    disabled={!canEdit || week.index === 0}
+                    onClick={() =>
+                      set(copyPreviousWeek(working, week.monday, season))
+                    }
+                  >
+                    {T.copyPrevious}
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="assistive"
+                    disabled={!canEdit}
+                    onClick={() => setRepeating(true)}
+                  >
+                    {T.repeat}
+                  </Button>
+                </div>
+              ) : null}
 
               {slotsQuery.isError ? (
                 <ErrorState onRetry={() => void slotsQuery.refetch()} />
@@ -372,7 +374,7 @@ export function Availability() {
         </>
       ) : null}
 
-      {dirty && !viewingOther ? (
+      {dirty && writable && !viewingOther ? (
         <div className="avail-bar" role="group" aria-label={T.dirtyBar}>
           <Typography variant="body2">{T.dirtyBar}</Typography>
           <Button

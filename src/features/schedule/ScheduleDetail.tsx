@@ -167,6 +167,7 @@ export function ScheduleDetail() {
 
   if (detail.isError)
     return <ErrorState onRetry={() => void detail.refetch()} />
+  if (perf.isError) return <ErrorState onRetry={() => void perf.refetch()} />
   if (!detail.data || !s)
     return (
       <div className="schd" data-screen-id="SCHD-002">

@@ -178,7 +178,7 @@ export function SongDetail() {
               <dt>{T.assignedTeamLabel}</dt>
               <dd>
                 {song.assignedTeamName ?? T.noTeam}
-                {admin && !over ? (
+                {canAdmin ? (
                   <Button
                     size="small"
                     variant="outlined"
@@ -298,7 +298,7 @@ export function SongDetail() {
                 <Typography variant="body1" weight="bold">
                   {T.playersTitle}
                 </Typography>
-                {admin && !over ? (
+                {canAdmin ? (
                   <Link to="players" className="song-link-button">
                     {T.assignPlayers}
                   </Link>
@@ -312,13 +312,13 @@ export function SongDetail() {
             </section>
           ) : null}
 
-          {auditions.length > 0 || (admin && !over) ? (
+          {auditions.length > 0 || canAdmin ? (
             <section className="song-section" aria-label={T.auditionsTitle}>
               <div className="song-card-head">
                 <Typography variant="body1" weight="bold">
                   {T.auditionsTitle}
                 </Typography>
-                {admin && !over ? (
+                {canAdmin ? (
                   <Link
                     to={`/clubs/${clubId}/performances/${performanceId}/auditions/new?songId=${songId}`}
                     className="song-link-button"

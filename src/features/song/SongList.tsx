@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useDeferredValue, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { formatKstDay } from '../../shared/lib/time'
+import { isOpen } from '../../shared/lib/writeGuard'
 import { Badge } from '../../shared/ui/Badge'
 import { WarningBanner } from '../../shared/ui/WarningBanner'
 import {
@@ -97,6 +98,11 @@ function SongItem({
       policy.playabilityState,
       policy.playabilityDeadline,
     )
+  const voteSummaryOn =
+    policy !== undefined && isOpen(policy.voteState, policy.voteDeadline)
+  const playSummaryOn =
+    policy !== undefined &&
+    isOpen(policy.playabilityState, policy.playabilityDeadline)
   return (
     <li className="song-card">
       <div className="song-card-head">
@@ -143,14 +149,14 @@ function SongItem({
 
       {candidate ? (
         <div className="song-summary">
-          {showVoteSummary && voteOn ? (
+          {showVoteSummary && voteSummaryOn ? (
             <span>
               {policy?.voteMethod === 'SCORE'
                 ? T.voteSummaryScore(e.scoreAverage, e.voteCount)
                 : T.voteSummaryApproval(e.voteCount)}
             </span>
           ) : null}
-          {showPlaySummary && playOn ? (
+          {showPlaySummary && playSummaryOn ? (
             <span>
               {T.playabilitySummary(
                 e.playability.POSSIBLE ?? 0,

@@ -186,7 +186,12 @@ export function PerformanceMembers() {
       : t === 'applied'
         ? T.tabApplied(count(t))
         : T.tabRejected(count(t))
-  const bulkable = admin && tab === 'applied' && !locked && perf !== undefined
+  const bulkable =
+    admin &&
+    tab === 'applied' &&
+    !locked &&
+    perf !== undefined &&
+    canAdminWrite(writable, perf.status, 'songAndTeam')
   const allSelected = items.length > 0 && chosen.length === items.length
 
   return (
