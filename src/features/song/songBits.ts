@@ -1,7 +1,16 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
+import {
+  canAdminWrite,
+  canMemberWrite,
+  isOpen,
+} from '../../shared/lib/writeGuard'
 import { parseWarnings, warningText } from '../../shared/api/warnings'
 import { warningsStore } from '../../shared/ui/feedbackBus'
 import { getMember, listParts } from '../club/api'
@@ -18,9 +27,7 @@ import { SONG_COPY as T } from './songCopy'
 import type { SongCard, SongStatus } from './songApi'
 import type { SheetAction } from './SongSheets'
 
-/** A feature is usable while OPEN and before its deadline (G-10). */
-export const isOpen = (state: string, deadline: string | null) =>
-  state === 'OPEN' && (deadline === null || Date.parse(deadline) > Date.now())
+export { canAdminWrite, canMemberWrite, isOpen }
 
 /**
  * Everything the song screens decide from: the performance (status, policy), the requester's own
@@ -51,8 +58,10 @@ export function useSongContext(clubId: string, performanceId: string) {
   })
   const perf = detail.data?.performance
   const policy = detail.data?.policy
+  const writable = isClubWritable(session, clubId)
   return {
     admin: isClubAdmin(session, clubId),
+    writable,
     membershipId,
     myPartIds: (self.data?.parts ?? []).map((p) => p.id),
     perf,

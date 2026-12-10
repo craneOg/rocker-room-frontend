@@ -519,6 +519,16 @@ describe('SONG-001 officer card menu', () => {
     await screen.findByText(T.reconsiderDone)
     expect(body(fetchMock, `${SONGS}/43/reconsider`)).toEqual({ version: '5' })
   })
+
+  it('hides propose and register buttons when the club is INACTIVE (G-08)', async () => {
+    openSong(PATH, 'CLUB_ADMIN', {
+      clubStatus: 'INACTIVE',
+      routes: list(),
+    })
+    await screen.findByText(/꿈의 아이/)
+    expect(screen.queryByRole('link', { name: T.proposeButton })).toBeNull()
+    expect(screen.queryByRole('link', { name: T.registerButton })).toBeNull()
+  })
 })
 
 // Keep PERF referenced for readers of the file: every URL above is built from it.

@@ -2,7 +2,12 @@ import { Button, Typography } from '@montage-ui/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useBlocker, useParams } from 'react-router'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
+import { canAdminWrite } from '../../shared/lib/writeGuard'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { ReasonModal } from '../../shared/ui/ReasonModal'
 import {
@@ -40,6 +45,7 @@ export function Setlist() {
   const session = useSession()
   const qc = useQueryClient()
   const admin = isClubAdmin(session, clubId)
+  const writable = isClubWritable(session, clubId)
   const key = performanceKey(clubId, performanceId)
 
   const [showPlayers, setShowPlayers] = useState(false)
@@ -69,8 +75,7 @@ export function Setlist() {
   const view = draft ?? base
   const status = detail.data?.performance.status
   const locked = status === 'LOCKED'
-  const editable =
-    admin && (status === 'DRAFT' || status === 'ACTIVE' || status === 'LOCKED')
+  const editable = admin && canAdminWrite(writable, status, 'songAndTeam')
   const dirty = draft !== null && !sameArrangement(draft, base)
   const mineId = mine.data?.id
 
@@ -280,7 +285,7 @@ export function Setlist() {
             })}
           </ol>
 
-          {admin && view.unplaced.length > 0 ? (
+          {admin && writable && view.unplaced.length > 0 ? (
             <section className="setlist-unplaced">
               <Typography variant="body1" weight="bold">
                 {status === 'DRAFT' || status === 'ACTIVE'

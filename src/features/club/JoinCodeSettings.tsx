@@ -1,7 +1,7 @@
 import { Button, Switch, Typography } from '@montage-ui/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router'
-import { useSession } from '../../shared/auth/session'
+import { isClubWritable, useSession } from '../../shared/auth/session'
 import { COPY } from '../../shared/ui/copy'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { ListSkeleton } from '../../shared/ui/StateViews'
@@ -21,8 +21,10 @@ import { LoadError } from './SettingsViews'
 export function JoinCodeSettings() {
   const { clubId = '' } = useParams()
   const queryClient = useQueryClient()
+  const session = useSession()
+  const writable = isClubWritable(session, clubId)
   const clubName =
-    useSession().memberships.find((m) => m.clubId === clubId)?.club.name ?? ''
+    session.memberships.find((m) => m.clubId === clubId)?.club.name ?? ''
   const codeKey = ['club', clubId, 'join-code']
   const settingsKey = ['club', clubId, 'settings']
 
@@ -135,15 +137,17 @@ export function JoinCodeSettings() {
                 >
                   {T.copyInvite}
                 </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="assistive"
-                  disabled={busy}
-                  onClick={() => void regenerate()}
-                >
-                  {T.regenerate}
-                </Button>
+                {writable ? (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="assistive"
+                    disabled={busy}
+                    onClick={() => void regenerate()}
+                  >
+                    {T.regenerate}
+                  </Button>
+                ) : null}
               </div>
               <Typography
                 variant="caption1"
@@ -162,37 +166,43 @@ export function JoinCodeSettings() {
           )}
         </section>
 
-        <section className="start-card">
-          <Typography variant="body1" weight="bold">
-            {T.codeToggle}
-          </Typography>
-          <Switch
-            aria-label={T.codeToggle}
-            checked={joinCode !== null}
-            disabled={busy}
-            onCheckedChange={(on) => void toggleCode(on)}
-          />
-        </section>
+        {writable ? (
+          <>
+            <section className="start-card">
+              <Typography variant="body1" weight="bold">
+                {T.codeToggle}
+              </Typography>
+              <Switch
+                aria-label={T.codeToggle}
+                checked={joinCode !== null}
+                disabled={busy}
+                onCheckedChange={(on) => void toggleCode(on)}
+              />
+            </section>
 
-        <section className="start-card">
-          <div className="start-card-text">
-            <Typography variant="body1" weight="bold">
-              {T.searchableToggle}
-            </Typography>
-            <Typography
-              variant="caption1"
-              color="semantic.foreground.neutral.secondary"
-            >
-              {settings.data.isSearchable ? T.searchableOn : T.searchableOff}
-            </Typography>
-          </div>
-          <Switch
-            aria-label={T.searchableToggle}
-            checked={settings.data.isSearchable}
-            disabled={searchable.isPending}
-            onCheckedChange={(on) => searchable.mutate(on)}
-          />
-        </section>
+            <section className="start-card">
+              <div className="start-card-text">
+                <Typography variant="body1" weight="bold">
+                  {T.searchableToggle}
+                </Typography>
+                <Typography
+                  variant="caption1"
+                  color="semantic.foreground.neutral.secondary"
+                >
+                  {settings.data.isSearchable
+                    ? T.searchableOn
+                    : T.searchableOff}
+                </Typography>
+              </div>
+              <Switch
+                aria-label={T.searchableToggle}
+                checked={settings.data.isSearchable}
+                disabled={searchable.isPending}
+                onCheckedChange={(on) => searchable.mutate(on)}
+              />
+            </section>
+          </>
+        ) : null}
       </>
     )
   }

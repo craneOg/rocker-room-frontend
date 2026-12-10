@@ -10,7 +10,7 @@ import {
 import { withRuleCopy } from '../club/manageApi'
 import { ActionModal, RadioList, showRuleCopy } from '../club/ManageBits'
 import { useParams } from 'react-router'
-import { isOpen, refreshSongs, useSongContext } from './songBits'
+import { canMemberWrite, refreshSongs, useSongContext } from './songBits'
 import { ANSWER_LABEL, SONG_COPY as T } from './songCopy'
 import {
   boardKey,
@@ -214,7 +214,7 @@ function ProxySheet({
 export function SongStatus() {
   const { clubId = '', performanceId = '' } = useParams()
   const ctx = useSongContext(clubId, performanceId)
-  const { perf, policy } = ctx
+  const { perf, policy, writable } = ctx
   const [tab, setTab] = useState<Tab>('PLAYABILITY')
   const [teamId, setTeamId] = useState('')
   const [sortDesc, setSortDesc] = useState(false)
@@ -232,10 +232,21 @@ export function SongStatus() {
   if (ctx.error || !perf || !policy) return <ErrorState onRetry={ctx.refetch} />
 
   const open =
-    perf.status === 'ACTIVE' &&
-    (tab === 'PLAYABILITY'
-      ? isOpen(policy.playabilityState, policy.playabilityDeadline)
-      : isOpen(policy.voteState, policy.voteDeadline))
+    tab === 'PLAYABILITY'
+      ? canMemberWrite(
+          writable,
+          perf.status,
+          'playability',
+          policy.playabilityState,
+          policy.playabilityDeadline,
+        )
+      : canMemberWrite(
+          writable,
+          perf.status,
+          'vote',
+          policy.voteState,
+          policy.voteDeadline,
+        )
   const b = board.data
   const members = b?.members ?? []
   const total = (s: EvaluationBoard['songs'][number]) =>

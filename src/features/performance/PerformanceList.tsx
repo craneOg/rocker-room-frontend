@@ -2,7 +2,11 @@ import { Button, Typography } from '@montage-ui/core'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
 import { Badge } from '../../shared/ui/Badge'
 import {
   EmptyState,
@@ -95,10 +99,7 @@ export function PerformanceList() {
   const navigate = useNavigate()
   const admin = isClubAdmin(session, clubId)
   // G-08: no creating while the club is inactive.
-  const inactive = session.memberships.some(
-    (m) => m.clubId === clubId && m.club.status === 'INACTIVE',
-  )
-  const canCreate = admin && !inactive
+  const canCreate = admin && isClubWritable(session, clubId)
   const [tab, setTab] = useState<Tab>('active')
   const view = TABS[tab]
 

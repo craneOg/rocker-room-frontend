@@ -1,7 +1,7 @@
 import { Button, TextField, Typography } from '@montage-ui/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { isApiError } from '../../shared/api/errors'
+import { ApiError, isApiError } from '../../shared/api/errors'
 import { formatKstYmd } from '../../shared/lib/time'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { ErrorState, ListSkeleton } from '../../shared/ui/StateViews'
@@ -46,6 +46,10 @@ export function MyWithdrawal() {
     // The server's restore deadline ("2027.02.17" in KST), not a client-side guess.
     onSuccess: (r) => setDoneFor(formatKstYmd(r.restorableUntil)),
     onError: (e) => {
+      if (e instanceof ApiError && e.status === 502) {
+        feedback.toast(T.kakaoUnlinkFailed, 'negative')
+        return
+      }
       if (
         isApiError(e, 'RULE_VIOLATION') &&
         e.details.some((d) => d.reason === 'SUCCESSOR_NOT_ELIGIBLE')

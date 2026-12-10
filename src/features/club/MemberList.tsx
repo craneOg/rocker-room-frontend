@@ -2,7 +2,11 @@ import { Button, TextField, Typography } from '@montage-ui/core'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useDeferredValue, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
 import { COPY } from '../../shared/ui/copy'
 import {
   EmptyState,
@@ -47,6 +51,7 @@ export function MemberList() {
   const { clubId = '' } = useParams()
   const session = useSession()
   const admin = isClubAdmin(session, clubId)
+  const writable = isClubWritable(session, clubId)
 
   const [input, setInput] = useState('')
   const [statuses, setStatuses] = useState<string[]>(['ACTIVE'])
@@ -158,7 +163,7 @@ export function MemberList() {
         ))}
       </div>
 
-      {admin ? (
+      {admin && writable ? (
         <Button
           size="small"
           variant="outlined"

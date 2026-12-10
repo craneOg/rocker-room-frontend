@@ -3,7 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useBlocker, useParams } from 'react-router'
 import { isApiError } from '../../shared/api/errors'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
 import { COPY } from '../../shared/ui/copy'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { ErrorState, ListSkeleton } from '../../shared/ui/StateViews'
@@ -55,6 +59,7 @@ export function Availability() {
   const session = useSession()
   const qc = useQueryClient()
   const admin = isClubAdmin(session, clubId)
+  const writable = isClubWritable(session, clubId)
   const key = performanceKey(clubId, performanceId)
 
   const [fullRange, setFullRange] = useState(false)
@@ -132,7 +137,8 @@ export function Availability() {
           : null
   // Painting before the server slots arrive would build the edit on an empty set, and saving
   // replaces the edited weeks: the stored slots would be deleted.
-  const canEdit = !viewingOther && blockedBy === null && slotsQuery.isSuccess
+  const canEdit =
+    writable && !viewingOther && blockedBy === null && slotsQuery.isSuccess
 
   const save = useMutation({
     mutationFn: async () => {

@@ -6,6 +6,7 @@ import { isApiError } from '../../shared/api/errors'
 import {
   isClubAdmin,
   isClubMember,
+  isClubWritable,
   useSession,
 } from '../../shared/auth/session'
 import { readLastClubId } from '../../shared/lib/lastClub'
@@ -144,6 +145,7 @@ export function ScheduleCalendar() {
     (clubs.find((m) => m.clubId === last) ?? clubs[0])?.clubId ??
     ''
   const admin = isClubAdmin(session, clubId)
+  const writable = isClubWritable(session, clubId)
 
   const [scope, setScope] = useState<Scope>(routePerf ? 'club' : 'mine')
   const [view, setView] = useState<View>(() =>
@@ -528,7 +530,7 @@ export function ScheduleCalendar() {
 
       {body}
 
-      {club && admin && target ? (
+      {club && admin && writable && target ? (
         <Link
           className="schd-fab"
           to={`/clubs/${clubId}/performances/${target}/schedules/new`}

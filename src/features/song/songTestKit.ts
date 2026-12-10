@@ -152,6 +152,8 @@ type Options = {
   /** The requester's participation; `null` is "not a participant". */
   me?: Record<string, unknown> | null
   routes?: Record<string, Route>
+  /** Status of the club of the requester's membership (default ACTIVE). */
+  clubStatus?: string
 }
 
 /** Opens a song screen with the performance, own participation, own member row and parts served. */
@@ -160,26 +162,31 @@ export function openSong(
   role: 'CLUB_ADMIN' | 'MEMBER',
   o: Options = {},
 ) {
-  return open(path, role, {
-    [`GET ${PERF}`]: () =>
-      json(detail(o.perf ?? {}, { ...SONG_POLICY, ...(o.policy ?? {}) })),
-    [`GET ${PERF}/members/me`]: () =>
-      o.me === null ? apiError('NOT_FOUND', 404) : json(mine(o.me ?? {})),
-    [`GET ${BASE}/memberships/m9`]: () =>
-      json({
-        id: 'm9',
-        displayName: null,
-        userName: '송예림',
-        memberType: 'REGULAR',
-        role,
-        status: 'ACTIVE',
-        profileImageUrl: null,
-        parts: [{ id: '4', name: '드럼' }],
-        performances: [],
-      }),
-    [`GET ${BASE}/parts`]: () => json({ items: PARTS }),
-    ...(o.routes ?? {}),
-  })
+  return open(
+    path,
+    role,
+    {
+      [`GET ${PERF}`]: () =>
+        json(detail(o.perf ?? {}, { ...SONG_POLICY, ...(o.policy ?? {}) })),
+      [`GET ${PERF}/members/me`]: () =>
+        o.me === null ? apiError('NOT_FOUND', 404) : json(mine(o.me ?? {})),
+      [`GET ${BASE}/memberships/m9`]: () =>
+        json({
+          id: 'm9',
+          displayName: null,
+          userName: '송예림',
+          memberType: 'REGULAR',
+          role,
+          status: 'ACTIVE',
+          profileImageUrl: null,
+          parts: [{ id: '4', name: '드럼' }],
+          performances: [],
+        }),
+      [`GET ${BASE}/parts`]: () => json({ items: PARTS }),
+      ...(o.routes ?? {}),
+    },
+    { clubStatus: o.clubStatus },
+  )
 }
 
 /** Approved participants as API-053 returns them (the player picker). */

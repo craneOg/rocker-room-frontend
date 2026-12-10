@@ -280,7 +280,7 @@ describe('SCHD-002 ScheduleDetail', () => {
       },
     )
     await waitFor(() => expect(buttons()).not.toContain(T.editButton))
-    expect(buttons()).toContain(T.cancelButton)
+    expect(buttons()).not.toContain(T.cancelButton)
   })
 
   it('a version conflict shows the shared dialog', async () => {

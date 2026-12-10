@@ -2,6 +2,7 @@ import { Button, Typography } from '@montage-ui/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { canMemberWrite } from '../../shared/lib/writeGuard'
 import {
   EmptyState,
   ErrorState,
@@ -45,11 +46,16 @@ export function TeamList() {
   const rest = split ? items.filter((t) => !t.isMine) : items
 
   const status = c.perf?.status
-  const canCreate = c.admin && (status === 'DRAFT' || status === 'ACTIVE')
+  const canCreate =
+    c.admin && c.writable && (status === 'DRAFT' || status === 'ACTIVE')
   const canApply =
-    status === 'ACTIVE' &&
-    c.policy?.teamApplicationState === 'OPEN' &&
-    c.regular
+    canMemberWrite(
+      c.writable,
+      status,
+      'team',
+      c.policy?.teamApplicationState ?? 'DISABLED',
+      c.policy?.teamApplicationDeadline ?? null,
+    ) && c.regular
 
   const chips: [Filter | 'review', string][] = [
     ['all', T.filterAll],

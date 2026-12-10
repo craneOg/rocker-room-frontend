@@ -43,7 +43,7 @@ const OPEN = () =>
   withTeamPolicy(
     'OPEN',
     {},
-    { teamApplicationDeadline: '2026-10-15T23:59:00+09:00' },
+    { teamApplicationDeadline: '2099-10-15T23:59:00+09:00' },
   )
 
 const openNew = (extra: Parameters<typeof open>[2] = {}) =>

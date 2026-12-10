@@ -45,6 +45,11 @@ export const isClubAdmin = (s: Session, clubId: string) =>
       CLUB_ADMIN_STATUSES.includes(m.status),
   )
 
+// G-08: an INACTIVE club hides all write buttons except for Super Admin.
+export const isClubWritable = (s: Session, clubId: string) =>
+  Boolean(s.me?.isSuperAdmin) ||
+  s.memberships.some((m) => m.clubId === clubId && m.club.status === 'ACTIVE')
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const meQuery = useQuery({
     queryKey: ['me'],

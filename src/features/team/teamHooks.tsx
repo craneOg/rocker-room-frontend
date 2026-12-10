@@ -7,7 +7,11 @@ import {
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { isApiError } from '../../shared/api/errors'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { ReasonModal } from '../../shared/ui/ReasonModal'
 import { listParts } from '../club/api'
@@ -38,6 +42,7 @@ export function useTeamContext() {
     perf: detail.data?.performance,
     policy: detail.data?.policy,
     admin: isClubAdmin(session, clubId),
+    writable: isClubWritable(session, clubId),
     myMembershipId: mine?.id,
     // The club type decides whether a default team exists (TEAM-002 1-2: band clubs only).
     isBand: mine?.club.clubType === 'BAND',

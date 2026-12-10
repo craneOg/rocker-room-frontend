@@ -13,7 +13,7 @@ import {
 } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { useSession } from '../../shared/auth/session'
+import { isClubWritable, useSession } from '../../shared/auth/session'
 import { formatKstShort } from '../../shared/lib/time'
 import { Badge } from '../../shared/ui/Badge'
 import { COPY } from '../../shared/ui/copy'
@@ -138,6 +138,7 @@ function Requests({ clubId }: { clubId: string }) {
   const query = useList(clubId, 'PENDING')
   const { single, bulk } = useDecisions(clubId)
   const session = useSession()
+  const writable = isClubWritable(session, clubId)
   const isBand =
     session.memberships.find((x) => x.clubId === clubId)?.club.clubType ===
     'BAND'
@@ -161,42 +162,44 @@ function Requests({ clubId }: { clubId: string }) {
           setSelected(on ? [...ids, id] : ids.filter((x) => x !== id))
         return (
           <div className="start-section">
-            <div className="member-bulk">
-              <Checkbox
-                aria-label={T.selectAll}
-                checked={ids.length === items.length}
-                indeterminate={ids.length > 0 && ids.length < items.length}
-                onCheckedChange={(on) =>
-                  setSelected(on ? items.map((m) => m.id) : [])
-                }
-              />
-              <Typography variant="body2">
-                {ids.length > 0 ? T.selectedCount(ids.length) : T.selectAll}
-              </Typography>
-              {ids.length > 0 ? (
-                <div className="start-card-actions">
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="assistive"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (await confirmReject(T.rejectBulkTitle(ids.length)))
-                        bulk.mutate({ ids, decision: 'REJECT' })
-                    }}
-                  >
-                    {T.reject}
-                  </Button>
-                  <Button
-                    size="small"
-                    disabled={busy}
-                    onClick={() => bulk.mutate({ ids, decision: 'APPROVE' })}
-                  >
-                    {T.approve}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
+            {writable ? (
+              <div className="member-bulk">
+                <Checkbox
+                  aria-label={T.selectAll}
+                  checked={ids.length === items.length}
+                  indeterminate={ids.length > 0 && ids.length < items.length}
+                  onCheckedChange={(on) =>
+                    setSelected(on ? items.map((m) => m.id) : [])
+                  }
+                />
+                <Typography variant="body2">
+                  {ids.length > 0 ? T.selectedCount(ids.length) : T.selectAll}
+                </Typography>
+                {ids.length > 0 ? (
+                  <div className="start-card-actions">
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="assistive"
+                      disabled={busy}
+                      onClick={async () => {
+                        if (await confirmReject(T.rejectBulkTitle(ids.length)))
+                          bulk.mutate({ ids, decision: 'REJECT' })
+                      }}
+                    >
+                      {T.reject}
+                    </Button>
+                    <Button
+                      size="small"
+                      disabled={busy}
+                      onClick={() => bulk.mutate({ ids, decision: 'APPROVE' })}
+                    >
+                      {T.approve}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {isBand ? (
               <Typography
                 variant="caption1"
@@ -207,11 +210,13 @@ function Requests({ clubId }: { clubId: string }) {
             ) : null}
             {items.map((m) => (
               <article key={m.id} className="start-card">
-                <Checkbox
-                  aria-label={T.selectOne(nameOf(m))}
-                  checked={ids.includes(m.id)}
-                  onCheckedChange={(on) => toggle(m.id, on)}
-                />
+                {writable ? (
+                  <Checkbox
+                    aria-label={T.selectOne(nameOf(m))}
+                    checked={ids.includes(m.id)}
+                    onCheckedChange={(on) => toggle(m.id, on)}
+                  />
+                ) : null}
                 <Person
                   m={m}
                   extra={
@@ -228,29 +233,31 @@ function Requests({ clubId }: { clubId: string }) {
                     </div>
                   }
                 />
-                <div className="start-card-actions">
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="assistive"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (await confirmReject(T.rejectTitle(nameOf(m))))
-                        single.mutate({ id: m.id, decision: 'reject' })
-                    }}
-                  >
-                    {T.reject}
-                  </Button>
-                  <Button
-                    size="small"
-                    disabled={busy}
-                    onClick={() =>
-                      single.mutate({ id: m.id, decision: 'approve' })
-                    }
-                  >
-                    {T.approve}
-                  </Button>
-                </div>
+                {writable ? (
+                  <div className="start-card-actions">
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="assistive"
+                      disabled={busy}
+                      onClick={async () => {
+                        if (await confirmReject(T.rejectTitle(nameOf(m))))
+                          single.mutate({ id: m.id, decision: 'reject' })
+                      }}
+                    >
+                      {T.reject}
+                    </Button>
+                    <Button
+                      size="small"
+                      disabled={busy}
+                      onClick={() =>
+                        single.mutate({ id: m.id, decision: 'approve' })
+                      }
+                    >
+                      {T.approve}
+                    </Button>
+                  </div>
+                ) : null}
               </article>
             ))}
           </div>
