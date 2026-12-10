@@ -24,6 +24,7 @@ export async function handleApiError(
     requestKey?.[1] === 'withdrawal'
   )
     return
+
   switch (error.code) {
     case 'VERSION_CONFLICT': {
       await feedback.dialog({
