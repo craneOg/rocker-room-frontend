@@ -16,6 +16,8 @@ export async function handleApiError(
 ): Promise<void> {
   if (error instanceof ConfirmationDeclinedError) return
   if (!(error instanceof ApiError)) return
+  // 502 Bad Gateway (e.g. API-009 Kakao unlink failure) is handled with retry guidance at the call site.
+  if (error.status === 502) return
   switch (error.code) {
     case 'VERSION_CONFLICT': {
       await feedback.dialog({

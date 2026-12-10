@@ -47,6 +47,8 @@ export const MY_COPY = {
   doWithdraw: '탈퇴하기',
   successorGone:
     '선택한 후임이 더 이상 자격이 없어요. 후임을 다시 확인해 주세요.',
+  kakaoUnlinkFailed:
+    '카카오 연결 끊기에 실패했어요. 잠시 후 다시 시도해 주세요.',
   doneTitle: '탈퇴가 완료되었어요',
   doneThanks: '그동안 이용해 주셔서 감사해요.',
   doneRecover: (date: string) =>
