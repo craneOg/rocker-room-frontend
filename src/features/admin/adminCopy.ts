@@ -130,7 +130,7 @@ export const ADMIN_COPY = {
   // ponytail: the summary wording is a draft (the spec gives none).
   // 5-1 step 3 (confirmed 2026-12-10).
   replaceRelease:
-    '기존 임원의 권한은 교체를 실행하면 자동으로 해제돼요. 강제 로그아웃이 필요하면 계정 관리에서 따로 실행해 주세요.',
+    '기존 임원의 권한은 교체를 실행하면 자동으로 해제돼요. 강제 로그아웃이 필요하면 사용자 조회에서 따로 실행해 주세요.',
   replaceSummaryReason: '사유',
   replaceSummarySuccessor: '후임',
   replaceSummaryReleased: '권한이 해제되는 임원',
