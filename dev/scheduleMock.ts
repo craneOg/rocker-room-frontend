@@ -135,7 +135,7 @@ export function createScheduleMock() {
     res: ServerResponse,
     status: number,
     code: string,
-    details: { field?: string; reason?: string; message?: string }[] = [],
+    details: { field?: string; reason?: string }[] = [],
   ) => send(res, status, { error: { code, message: code, details } })
   const no = (...args: Parameters<typeof fail>) => {
     fail(...args)
@@ -428,7 +428,7 @@ export function createScheduleMock() {
       const f = parse(b)
       if (badTimes(f.startAt, f.endAt))
         return no(res, 400, 'VALIDATION_ERROR', [
-          { field: 'startAt', message: '시간이 올바르지 않아요' },
+          { field: 'startAt', reason: 'INVALID_VALUE' },
         ])
       const status: Status =
         b.status === 'CONFIRMED' ? 'CONFIRMED' : 'TENTATIVE'
@@ -522,7 +522,7 @@ export function createScheduleMock() {
       const f = parse(b, row)
       if (badTimes(f.startAt, f.endAt))
         return no(res, 400, 'VALIDATION_ERROR', [
-          { field: 'startAt', message: '시간이 올바르지 않아요' },
+          { field: 'startAt', reason: 'INVALID_VALUE' },
         ])
       if (row.status === 'CONFIRMED' && attendees(f).length === 0)
         return no(res, 422, 'RULE_VIOLATION', [

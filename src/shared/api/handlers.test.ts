@@ -116,13 +116,20 @@ describe('helpers', () => {
   it('maps VALIDATION_ERROR details to field helper text', () => {
     const e = err('VALIDATION_ERROR', 400, {
       details: [
-        { field: 'name', message: '필수' },
-        { field: 'name', message: 'dup' },
-        { message: 'no field' },
+        { field: 'name', reason: 'INVALID_VALUE' },
+        { field: 'name', reason: 'OTHER' },
+        { reason: 'INVALID_VALUE' },
       ],
     })
-    expect(fieldErrors(e)).toEqual({ name: '필수' })
+    expect(fieldErrors(e)).toEqual({ name: '입력한 내용을 확인해 주세요' })
     expect(fieldErrors(new Error('x'))).toEqual({})
+  })
+
+  it('never yields an empty helper text for an unknown reason', () => {
+    const e = err('VALIDATION_ERROR', 400, {
+      details: [{ field: 'title', reason: 'INVALID_VALUE' }],
+    })
+    expect(fieldErrors(e).title).toBeTruthy()
   })
 
   it('extracts warnings from data.warnings only', () => {

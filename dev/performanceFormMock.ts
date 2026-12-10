@@ -104,7 +104,7 @@ const fail = (
   code: string,
   details: unknown[] = [],
 ) => send(res, status, { error: { code, message: code, details } })
-const field = (name: string, message: string) => ({ field: name, message })
+const field = (name: string) => ({ field: name, reason: 'INVALID_VALUE' })
 
 async function readBody(
   req: IncomingMessage,
@@ -156,14 +156,12 @@ export async function handlePerformanceForm(
   if (isCreate) {
     const title = body.title
     if (typeof title !== 'string' || title.trim() === '' || title.length > 200)
-      errors.push(field('title', '공연 이름은 1~200자예요'))
-    if (!isDate(body.performDate ?? null))
-      errors.push(field('performDate', '날짜 형식이 올바르지 않아요'))
-    if (tooLong(body.location, 200))
-      errors.push(field('location', '장소는 200자까지예요'))
+      errors.push(field('title'))
+    if (!isDate(body.performDate ?? null)) errors.push(field('performDate'))
+    if (tooLong(body.location, 200)) errors.push(field('location'))
     const preset = body.preset ?? 'TEAM_FIRST'
     if (typeof preset !== 'string' || !(preset in PRESETS))
-      errors.push(field('preset', '진행 방식이 올바르지 않아요'))
+      errors.push(field('preset'))
     if (errors.length) return (fail(res, 400, 'VALIDATION_ERROR', errors), true)
 
     const key = String(preset)
@@ -208,10 +206,7 @@ export async function handlePerformanceForm(
       true
     )
   if (typeof body.version !== 'string')
-    return (
-      fail(res, 400, 'VALIDATION_ERROR', [field('version', '필수예요')]),
-      true
-    )
+    return (fail(res, 400, 'VALIDATION_ERROR', [field('version')]), true)
   if (body.version !== p.version)
     return (fail(res, 409, 'VERSION_CONFLICT'), true)
   if (
@@ -220,16 +215,15 @@ export async function handlePerformanceForm(
       body.title.trim() === '' ||
       body.title.length > 200)
   )
-    errors.push(field('title', '공연 이름은 1~200자예요'))
+    errors.push(field('title'))
   if ('performDate' in body && !isDate(body.performDate))
-    errors.push(field('performDate', '날짜 형식이 올바르지 않아요'))
-  if (tooLong(body.location, 200))
-    errors.push(field('location', '장소는 200자까지예요'))
+    errors.push(field('performDate'))
+  if (tooLong(body.location, 200)) errors.push(field('location'))
   if (
     p.status === 'LOCKED' &&
     (typeof body.reason !== 'string' || body.reason === '')
   )
-    errors.push(field('reason', '사유를 입력해 주세요'))
+    errors.push(field('reason'))
   if (errors.length) return (fail(res, 400, 'VALIDATION_ERROR', errors), true)
 
   if (typeof body.title === 'string') p.title = body.title.trim()

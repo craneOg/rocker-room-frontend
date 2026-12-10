@@ -122,7 +122,7 @@ describe('AUTH-002', () => {
             error: {
               code: 'VALIDATION_ERROR',
               message: 'x',
-              details: [{ field: 'handle', message: 'server says no' }],
+              details: [{ field: 'handle', reason: 'INVALID_VALUE' }],
             },
           }),
           { status: 400 },
@@ -135,10 +135,12 @@ describe('AUTH-002', () => {
       expect((submit() as HTMLButtonElement).disabled).toBe(false),
     )
     fireEvent.click(submit())
-    expect(await screen.findByText('* server says no')).toBeTruthy()
+    expect(
+      await screen.findByText('* 입력한 내용을 확인해 주세요'),
+    ).toBeTruthy()
     type(handleInput(), 'rocker_02')
     await waitFor(() =>
-      expect(screen.queryByText('* server says no')).toBeNull(),
+      expect(screen.queryByText('* 입력한 내용을 확인해 주세요')).toBeNull(),
     )
   })
 
@@ -173,7 +175,7 @@ describe('AUTH-002', () => {
           error: {
             code: 'VALIDATION_ERROR',
             message: 'x',
-            details: [{ field: 'handle', message: 'server says no' }],
+            details: [{ field: 'handle', reason: 'INVALID_VALUE' }],
           },
         }),
         { status: 400 },
@@ -181,7 +183,7 @@ describe('AUTH-002', () => {
     )
     await new Promise((r) => setTimeout(r, 50))
 
-    expect(screen.queryByText('* server says no')).toBeNull()
+    expect(screen.queryByText('* 입력한 내용을 확인해 주세요')).toBeNull()
   })
 
   it('leaves onboarding from the saved profile even if the /me refetch fails', async () => {

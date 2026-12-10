@@ -789,9 +789,7 @@ describe('SONG-003 proposer and officer menu', () => {
                 error: {
                   code: 'VALIDATION_ERROR',
                   message: 'x',
-                  details: [
-                    { field: 'artist', message: '가수를 확인해 주세요' },
-                  ],
+                  details: [{ field: 'artist', reason: 'INVALID_VALUE' }],
                 },
               }),
               { status: 400 },
@@ -803,10 +801,10 @@ describe('SONG-003 proposer and officer menu', () => {
     const artist = await screen.findByRole('textbox', { name: T.fieldArtist })
     fireEvent.change(artist, { target: { value: '새 가수' } })
     await inDialog(T.save)
-    await screen.findByText('* 가수를 확인해 주세요')
+    await screen.findByText('* 입력한 내용을 확인해 주세요')
     fireEvent.change(artist, { target: { value: '새 가수 2' } })
     await waitFor(() =>
-      expect(screen.queryByText('* 가수를 확인해 주세요')).toBeNull(),
+      expect(screen.queryByText('* 입력한 내용을 확인해 주세요')).toBeNull(),
     )
   })
 
