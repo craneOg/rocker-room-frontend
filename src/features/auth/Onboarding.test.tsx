@@ -11,6 +11,8 @@ import {
   stubApi,
   type Route,
 } from '../../test/harness'
+import { COPY } from '../../shared/ui/copy'
+import { MY_COPY as M } from '../my/copy'
 import { AUTH_COPY as T } from './copy'
 
 const user = (over = {}) => ({
@@ -25,6 +27,12 @@ const user = (over = {}) => ({
 
 setupDom()
 
+// The action sheet and dialogs animate; jsdom has no Web Animations API.
+Object.defineProperty(Element.prototype, 'getAnimations', {
+  value: () => [],
+  configurable: true,
+})
+
 const handleInput = () => screen.getByPlaceholderText(T.handlePlaceholder)
 const submit = () => screen.getByRole('button', { name: T.submit })
 const agree = () => {
@@ -33,6 +41,32 @@ const agree = () => {
 }
 const type = (el: HTMLElement, value: string) =>
   fireEvent.change(el, { target: { value } })
+
+const photoInput = () => screen.getByTestId('photo-input')
+const pickFile = (name = 'a.png', size = 10) => {
+  const file = new File(['x'], name, { type: 'image/png' })
+  Object.defineProperty(file, 'size', { value: size })
+  fireEvent.change(photoInput(), { target: { files: [file] } })
+}
+const UPLOAD = {
+  imageKey: 'tmp/users/1/k.png',
+  previewUrl: 'https://cdn.test/k.png',
+  purpose: 'USER_PROFILE',
+}
+const patchBody = (fetchMock: ReturnType<typeof stubApi>) =>
+  JSON.parse(
+    String(
+      callsTo(fetchMock, API_PATHS.me).find(
+        ([, i]) => i?.method === 'PATCH',
+      )![1]!.body,
+    ),
+  ) as Record<string, unknown>
+const fillAndSubmit = async () => {
+  agree()
+  type(handleInput(), 'rocker_01')
+  await screen.findByText(T.handleAvailable)
+  fireEvent.click(submit())
+}
 
 function openOnboarding(extra: Record<string, Route> = {}) {
   let me = user()
@@ -430,5 +464,106 @@ describe('AUTH-002', () => {
       'application/json',
     )
     expect(sent.body).toBe('{}')
+  })
+
+  describe('1 profile photo', () => {
+    const available = {
+      [`GET ${API_PATHS.handleAvailability}`]: () => json({ available: true }),
+    }
+    const uploads = {
+      ...available,
+      [`POST ${API_PATHS.profileImage}`]: () => json(UPLOAD, 201),
+    }
+
+    it('uploads a picked photo, shows it, and sends its key with 시작하기', async () => {
+      const { fetchMock } = openOnboarding(uploads)
+      await findScreen('AUTH-002')
+      fireEvent.click(screen.getByRole('button', { name: M.addPhoto }))
+      pickFile()
+
+      await waitFor(() =>
+        expect(
+          document.querySelector('.profile-photo img')?.getAttribute('src'),
+        ).toBe(UPLOAD.previewUrl),
+      )
+      const [, init] = callsTo(fetchMock, API_PATHS.profileImage)[0]!
+      expect((init!.body as FormData).get('file')).toBeInstanceOf(File)
+      await fillAndSubmit()
+      await findScreen('AUTH-003')
+      expect(patchBody(fetchMock)).toEqual({
+        name: '명혜성',
+        handle: 'rocker_01',
+        profileImageUrl: UPLOAD.imageKey,
+      })
+    })
+
+    it('refuses a file over 2MB with the 1-1 modal and uploads nothing', async () => {
+      const { fetchMock } = openOnboarding(uploads)
+      await findScreen('AUTH-002')
+      pickFile('big.png', 2 * 1024 * 1024 + 1)
+
+      await screen.findByText(M.fileTooLarge)
+      fireEvent.click(screen.getByRole('button', { name: COPY.close }))
+      expect(callsTo(fetchMock, API_PATHS.profileImage)).toHaveLength(0)
+    })
+
+    it('refuses an unsupported extension with the 1-2 modal and uploads nothing', async () => {
+      const { fetchMock } = openOnboarding(uploads)
+      await findScreen('AUTH-002')
+      pickFile('anim.gif')
+
+      await screen.findByText(M.unsupported)
+      expect(callsTo(fetchMock, API_PATHS.profileImage)).toHaveLength(0)
+    })
+
+    it('with a photo, the pencil opens the sheet; 기본 이미지로 sends profileImageUrl: null', async () => {
+      const { fetchMock } = openOnboarding({
+        ...uploads,
+        [`GET ${API_PATHS.me}`]: () =>
+          json(user({ profileImageUrl: 'https://cdn.test/kakao.png' })),
+      })
+      await findScreen('AUTH-002')
+      expect(
+        document.querySelector('.profile-photo img')?.getAttribute('src'),
+      ).toBe('https://cdn.test/kakao.png')
+
+      fireEvent.click(screen.getByRole('button', { name: M.changePhoto }))
+      fireEvent.click(
+        await screen.findByRole('button', { name: M.defaultPhoto }),
+      )
+      await waitFor(() =>
+        expect(document.querySelector('.profile-photo img')).toBeNull(),
+      )
+      await fillAndSubmit()
+      await waitFor(() =>
+        expect(
+          callsTo(fetchMock, API_PATHS.me).some(
+            ([, i]) => i?.method === 'PATCH',
+          ),
+        ).toBe(true),
+      )
+      expect(patchBody(fetchMock)).toEqual({
+        name: '명혜성',
+        handle: 'rocker_01',
+        profileImageUrl: null,
+      })
+    })
+
+    it('the sheet closes on 취소 without changing the photo', async () => {
+      openOnboarding({
+        ...uploads,
+        [`GET ${API_PATHS.me}`]: () =>
+          json(user({ profileImageUrl: 'https://cdn.test/kakao.png' })),
+      })
+      await findScreen('AUTH-002')
+      fireEvent.click(screen.getByRole('button', { name: M.changePhoto }))
+      fireEvent.click(await screen.findByRole('button', { name: COPY.cancel }))
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: COPY.cancel })).toBeNull(),
+      )
+      expect(
+        document.querySelector('.profile-photo img')?.getAttribute('src'),
+      ).toBe('https://cdn.test/kakao.png')
+    })
   })
 })

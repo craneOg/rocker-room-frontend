@@ -65,8 +65,11 @@ export const checkHandle = (handle: string, signal?: AbortSignal) =>
     signal,
   })
 
-export const saveProfile = (profile: { name: string; handle: string }) =>
-  api.patch<Me>(API_PATHS.me, profile)
+export const saveProfile = (profile: {
+  name: string
+  handle: string
+  profileImageUrl?: string | null
+}) => api.patch<Me>(API_PATHS.me, profile)
 
 /** API-008, partial: only the changed fields. `profileImageUrl` holds an API-129 key (null = default image). */
 export type ProfilePatch = {
