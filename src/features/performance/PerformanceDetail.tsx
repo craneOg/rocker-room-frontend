@@ -15,6 +15,7 @@ import { ErrorState, ListSkeleton } from '../../shared/ui/StateViews'
 import { getMember } from '../club/api'
 import { ActionModal } from '../club/ManageBits'
 import { getPerformance, performanceKey } from './api'
+import { RecommendedFlow } from './RecommendedFlow'
 import type { FeatureState, PerformanceDetail as Detail } from './types'
 import {
   applyParticipation,
@@ -491,6 +492,8 @@ export function PerformanceDetail() {
           </div>
         </section>
       ) : null}
+
+      {admin ? <RecommendedFlow detail={detail.data} base={base} /> : null}
 
       {sheet === 'apply' ? (
         <ApplySheet
