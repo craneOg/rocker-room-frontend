@@ -242,6 +242,36 @@ describe('MY-004 MyWithdrawal', () => {
     })
   })
 
+  it('shows retry guidance and keeps step 3 on 502 Kakao unlink failure', async () => {
+    let fail = true
+    open(undefined, {
+      [`POST ${WITHDRAW}`]: () =>
+        fail
+          ? new Response(
+              JSON.stringify({
+                error: {
+                  message: '카카오 연결 끊기에 실패했습니다.',
+                  requestId: 'req-502',
+                },
+              }),
+              { status: 502 },
+            )
+          : json({
+              withdrawnAt: '2026-11-19T12:00:00+09:00',
+              restorableUntil: '2027-02-17T12:00:00+09:00',
+              successions: { clubs: [], teams: [] },
+            }),
+    })
+    await toStep3()
+    fireEvent.change(phraseBox(), { target: { value: T.typePhrase } })
+    click(T.doWithdraw)
+    await screen.findByText(T.kakaoUnlinkFailed)
+    expect(screen.queryByText(T.doneTitle)).toBeNull()
+    fail = false
+    click(T.doWithdraw)
+    await screen.findByText(T.doneTitle)
+  })
+
   it('goes back to the successors when one is no longer eligible (422)', async () => {
     open(undefined, {
       [`POST ${WITHDRAW}`]: () =>
