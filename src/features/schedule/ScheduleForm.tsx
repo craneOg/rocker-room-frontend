@@ -15,6 +15,10 @@ import { FormField } from '../../shared/ui/FormField'
 import { ErrorState, ListSkeleton } from '../../shared/ui/StateViews'
 import { withRuleCopy } from '../club/manageApi'
 import { showRuleCopy } from '../club/ManageBits'
+import {
+  availabilityKey,
+  getCommonAvailability,
+} from '../availability/availabilityApi'
 import { getPerformance, performanceKey } from '../performance/api'
 import {
   choicesKey,
@@ -262,6 +266,66 @@ function FormBody({
   )
   const hardErrors = previewData?.hardErrors ?? []
 
+  // 8: head-count of the picked time, from API-103 (officers get the names it needs).
+  const canCount = endAfterStart && hasTarget && form.date !== ''
+  const headcount = useQuery({
+    queryKey: [
+      ...availabilityKey(clubId, performanceId),
+      'headcount',
+      body.startAt,
+      body.endAt,
+      form.forAll,
+      form.teamIds,
+      form.songIds,
+    ],
+    queryFn: () =>
+      getCommonAvailability(
+        clubId,
+        performanceId,
+        {
+          kind: 'mix',
+          teamIds: form.teamIds,
+          songIds: form.songIds,
+          all: form.forAll,
+        },
+        body.startAt,
+        body.endAt,
+      ),
+    enabled: canCount,
+    placeholderData: keepPreviousData,
+    gcTime: 0,
+  })
+  const counted = canCount ? headcount.data : undefined
+  const headcountText = (() => {
+    if (!counted) return null
+    const total = counted.participantCount
+    const missing = counted.missingAvailabilityMemberIds
+    if (!missing) return T.headcountAnon(total, counted.respondedCount)
+    // Available = in every 30-minute cell of the picked time (a cell missing from the answer has nobody).
+    const cells = Math.ceil(
+      (Date.parse(body.endAt) - Date.parse(body.startAt)) / 1_800_000,
+    )
+    const seen = new Map<string, number>()
+    for (const slot of counted.slots)
+      for (const m of slot.availableMembers ?? [])
+        seen.set(
+          m.performanceMemberId,
+          (seen.get(m.performanceMemberId) ?? 0) + 1,
+        )
+    const ok = [...seen.values()].filter((n) => n === cells).length
+    return T.headcount(total, ok, total - ok - missing.length, missing.length)
+  })()
+
+  const availabilityQuery = (() => {
+    const q = new URLSearchParams()
+    if (form.forAll) q.set('forAllParticipants', 'true')
+    else {
+      if (form.teamIds.length) q.set('teamIds', form.teamIds.join(','))
+      if (form.songIds.length) q.set('songIds', form.songIds.join(','))
+    }
+    return q.size ? `?${q}` : ''
+  })()
+
   const save = useMutation({
     mutationFn: async () => {
       const run = async () => {
@@ -481,8 +545,14 @@ function FormBody({
         ) : preview.isFetching ? (
           <Typography variant="caption1">{T.previewLoading}</Typography>
         ) : null}
-        {/* ponytail: 8 (available head-count) needs API-103 of the availability bundle; only its link is here. */}
-        <Link to={`${base}/availability/common`}>{T.availabilityLink}</Link>
+        {headcount.isError && canCount ? (
+          <ErrorState onRetry={() => void headcount.refetch()} />
+        ) : headcountText ? (
+          <Typography variant="body2">{headcountText}</Typography>
+        ) : null}
+        <Link to={`${base}/availability/common${availabilityQuery}`}>
+          {T.availabilityLink}
+        </Link>
       </section>
 
       <section className="schd-section" aria-label={T.warningsTitle}>

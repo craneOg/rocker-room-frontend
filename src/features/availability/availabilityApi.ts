@@ -56,6 +56,8 @@ export type CommonTarget =
   | { kind: 'team'; teamId: string }
   | { kind: 'song'; songId: string }
   | { kind: 'all' }
+  /** Several teams and songs at once (SCHD-003 8); `all` wins on the server only if nothing else is sent. */
+  | { kind: 'mix'; teamIds: string[]; songIds: string[]; all: boolean }
 
 /** Only cells somebody can use are listed; a missing cell means 0 available (confirmed by the backend). */
 export type CommonSlot = {
@@ -91,9 +93,22 @@ export const getCommonAvailability = (
       query: {
         from,
         to,
-        teamIds: target.kind === 'team' ? target.teamId : undefined,
-        songIds: target.kind === 'song' ? target.songId : undefined,
-        forAllParticipants: target.kind === 'all' ? true : undefined,
+        teamIds:
+          target.kind === 'team'
+            ? target.teamId
+            : target.kind === 'mix' && target.teamIds.length
+              ? target.teamIds.join(',')
+              : undefined,
+        songIds:
+          target.kind === 'song'
+            ? target.songId
+            : target.kind === 'mix' && target.songIds.length
+              ? target.songIds.join(',')
+              : undefined,
+        forAllParticipants:
+          target.kind === 'all' || (target.kind === 'mix' && target.all)
+            ? true
+            : undefined,
       },
     },
   )
