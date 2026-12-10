@@ -18,6 +18,7 @@ import { ActionModal } from '../club/ManageBits'
 import { getPerformance, performanceKey } from './api'
 import { ReadinessCheck } from './OverviewAdmin'
 import { updatePolicy, type PolicyPatch } from './policyApi'
+import { RecommendedFlow } from './RecommendedFlow'
 import type { FeatureState, PerformanceDetail as Detail } from './types'
 import {
   applyParticipation,
@@ -549,6 +550,8 @@ export function PerformanceDetail() {
           base={base}
         />
       ) : null}
+
+      {admin ? <RecommendedFlow detail={detail.data} base={base} /> : null}
 
       {sheet === 'apply' ? (
         <ApplySheet

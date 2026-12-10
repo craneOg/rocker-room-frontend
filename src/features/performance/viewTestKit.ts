@@ -181,6 +181,9 @@ export function open(
     [`GET ${API_PATHS.memberships}`]: () =>
       json({ items: [membership(role, m)] }),
     [`GET ${BASE}/performances/31`]: () => json(detail()),
+    // PERF-003 7 (officers): an unstubbed 404 would open the not-found page.
+    [`GET ${BASE}/performances/31/setlist`]: () =>
+      json({ items: [], performanceVersion: '8' }),
     // PERF-003 8 (officers, ACTIVE): an unstubbed 404 would open the not-found page.
     [`GET ${BASE}/performances/31/warnings`]: () => json({ items: [] }),
     [`GET ${BASE}/memberships/m9`]: () =>
