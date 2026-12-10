@@ -126,14 +126,15 @@ export const ADMIN_COPY = {
   replaceSuccessor: '후임으로 지정할 멤버를 골라 주세요',
   replaceNoCandidate: '후임으로 지정할 수 있는 활동 정회원이 없어요.',
   replaceMore: '후보 더 보기',
-  // assumed: wording. replaceNotice shortens the SADM-003 5 description; replaceRelease adds that ACTIVE officers are released too (API-121 override). The spec gives no exact text for either.
-  // ponytail: the notice and the summary wording are drafts (the spec gives none).
+  // assumed: replaceNotice shortens the SADM-003 5 description (the spec has no exact text).
+  // ponytail: the summary wording is a draft (the spec gives none).
+  // 5-1 step 3 (confirmed 2026-12-10).
   replaceRelease:
-    '교체하면 활동 중인 임원을 포함해 기존 임원의 임원 권한이 모두 자동으로 해제되고, 후임만 임원이 돼요.',
+    '기존 임원의 권한은 교체를 실행하면 자동으로 해제돼요. 강제 로그아웃이 필요하면 계정 관리에서 따로 실행해 주세요.',
   replaceSummaryReason: '사유',
   replaceSummarySuccessor: '후임',
   replaceSummaryReleased: '권한이 해제되는 임원',
-  replaced: '비상 임원 교체를 마쳤어요',
+  replaced: (name: string) => `${name}님을 새 임원으로 지정했어요`,
   // SADM-004
   userSearchPlaceholder: '@handle 또는 사용자 ID',
   userSearch: '조회',

@@ -65,9 +65,25 @@ export function AdminClubDetail() {
       done('status', active ? T.deactivated : T.reactivated),
   })
   const replace = useMutation({
-    mutationFn: ({ reason, id }: { reason: string; id: string }) =>
-      replaceClubAdmin(clubId, reason, id, activeAdmins === 1),
-    onSuccess: () => done('replace', T.replaced),
+    mutationFn: async ({
+      reason,
+      id,
+    }: {
+      reason: string
+      id: string
+      name: string
+    }) => {
+      // The override is decided on the officers right now, not when the screen opened: another
+      // officer may have become active meanwhile (then the server refuses with 422).
+      const fresh = await queryClient.fetchQuery({
+        queryKey: ['admin', 'club', clubId],
+        queryFn: ({ signal }) => getAdminClub(clubId, signal),
+        staleTime: 0,
+      })
+      const now = fresh.admins.filter((a) => a.status === 'ACTIVE').length
+      return replaceClubAdmin(clubId, reason, id, now === 1)
+    },
+    onSuccess: (_, { name }) => done('replace', T.replaced(name)),
   })
   const logout = useMutation({
     mutationFn: ({ userId, reason }: { userId: string; reason: string }) =>
@@ -252,7 +268,9 @@ export function AdminClubDetail() {
               clubId={clubId}
               admins={d.admins}
               loading={replace.isPending}
-              onSubmit={(reason, id) => replace.mutate({ reason, id })}
+              onSubmit={(reason, id, name) =>
+                replace.mutate({ reason, id, name })
+              }
               onClose={() => setDialog(null)}
             />
           ) : null}
