@@ -91,6 +91,11 @@ export const SCHEDULE_COPY = {
   warningsTitle: '겹침 경고',
   noOverlap: '겹치는 일정이 없어요',
   availabilityLink: '가능 시간 보기',
+  headcount: (total: number, ok: number, no: number, missing: number) =>
+    `${total}명 중 ${ok}명 가능 · ${no}명 불가 · ${missing}명 미입력`,
+  // assumed: shown when the response carries no names (spec AVAIL-002 wording "대상 N명 중 M명 입력")
+  headcountAnon: (total: number, responded: number) =>
+    `대상 ${total}명 중 ${responded}명 입력`,
   memoField: '메모',
   statusField: '공개 상태',
   statusTentative: '임시(임원만 보기)',

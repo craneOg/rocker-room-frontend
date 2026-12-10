@@ -1,4 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { COPY } from '../../shared/ui/copy'
 import {
@@ -263,6 +269,28 @@ describe('AVAIL-002 for an officer', () => {
     expect((screen.getByLabelText(T.target) as HTMLSelectElement).value).toBe(
       'team:t2',
     )
+  })
+
+  it('opens on the target of the SCHD-003 link: one team, one song, everyone, or several', async () => {
+    const { fetchMock } = open('CLUB_ADMIN', {}, `${PATH}?teamIds=t2`)
+    await loaded()
+    expect(query(fetchMock, COMMON).get('teamIds')).toBe('t2')
+    cleanup()
+    const song = open('CLUB_ADMIN', {}, `${PATH}?songIds=301`)
+    await loaded()
+    expect(query(song.fetchMock, COMMON).get('songIds')).toBe('301')
+    cleanup()
+    const all = open('CLUB_ADMIN', {}, `${PATH}?forAllParticipants=true`)
+    await loaded()
+    expect(query(all.fetchMock, COMMON).get('forAllParticipants')).toBe('true')
+    cleanup()
+    const many = open('CLUB_ADMIN', {}, `${PATH}?teamIds=t1%2Ct2&songIds=301`)
+    await loaded()
+    const q = query(many.fetchMock, COMMON)
+    expect(q.get('teamIds')).toBe('t1,t2')
+    expect(q.get('songIds')).toBe('301')
+    expect(q.get('forAllParticipants')).toBeNull()
+    expect(screen.getByRole('option', { name: T.mixOption })).toBeTruthy()
   })
 
   it('lists who has not answered', async () => {

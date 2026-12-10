@@ -37,12 +37,21 @@ import './availability.css'
 
 type Range = { anchor: number; to: number }
 
+const ids = (v: string) => v.split(',').filter(Boolean)
+
 const decode = (v: string): CommonTarget =>
-  v.startsWith('team:')
-    ? { kind: 'team', teamId: v.slice(5) }
-    : v.startsWith('song:')
-      ? { kind: 'song', songId: v.slice(5) }
-      : { kind: 'all' }
+  v.startsWith('mix:')
+    ? {
+        kind: 'mix',
+        teamIds: ids(v.slice(4).split('|')[0] ?? ''),
+        songIds: ids(v.slice(4).split('|')[1] ?? ''),
+        all: false,
+      }
+    : v.startsWith('team:')
+      ? { kind: 'team', teamId: v.slice(5) }
+      : v.startsWith('song:')
+        ? { kind: 'song', songId: v.slice(5) }
+        : { kind: 'all' }
 
 /** Shade 0..4 of n available out of m. */
 const levelOf = (n: number, m: number) =>
@@ -93,14 +102,23 @@ export function AvailabilityCommon() {
   })
 
   // The link from a team page (`?teamId=`) preselects that team; else the first team, else everyone.
-  const wanted = params.get('teamId')
-  const initial = wanted
-    ? `team:${wanted}`
-    : teams.data?.[0]
-      ? `team:${teams.data[0].id}`
-      : admin
-        ? 'all'
-        : null
+  // SCHD-003 8 links with `teamIds` / `songIds` / `forAllParticipants`: one entry picks its own option, several the "selected targets" one.
+  const wantedTeams = ids(params.get('teamIds') ?? params.get('teamId') ?? '')
+  const wantedSongs = ids(params.get('songIds') ?? '')
+  const wanted =
+    params.get('forAllParticipants') === 'true' &&
+    wantedTeams.length + wantedSongs.length === 0
+      ? 'all'
+      : wantedTeams.length + wantedSongs.length > 1
+        ? `mix:${wantedTeams.join(',')}|${wantedSongs.join(',')}`
+        : wantedTeams[0]
+          ? `team:${wantedTeams[0]}`
+          : wantedSongs[0]
+            ? `song:${wantedSongs[0]}`
+            : null
+  const initial =
+    wanted ??
+    (teams.data?.[0] ? `team:${teams.data[0].id}` : admin ? 'all' : null)
   const targetKey = picked ?? initial
   const target = targetKey ? decode(targetKey) : null
 
@@ -146,6 +164,10 @@ export function AvailabilityCommon() {
     if (target?.kind === 'team') q.set('teamIds', target.teamId)
     if (target?.kind === 'song') q.set('songIds', target.songId)
     if (target?.kind === 'all') q.set('forAllParticipants', 'true')
+    if (target?.kind === 'mix') {
+      if (target.teamIds.length) q.set('teamIds', target.teamIds.join(','))
+      if (target.songIds.length) q.set('songIds', target.songIds.join(','))
+    }
     return `/clubs/${clubId}/performances/${performanceId}/schedules/new?${q}`
   }
 
@@ -195,6 +217,9 @@ export function AvailabilityCommon() {
                   setTip(null)
                 }}
               >
+                {targetKey?.startsWith('mix:') ? (
+                  <option value={targetKey}>{T.mixOption}</option>
+                ) : null}
                 {admin ? (
                   <>
                     <optgroup label={T.teamGroup}>
