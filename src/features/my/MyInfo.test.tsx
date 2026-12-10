@@ -152,5 +152,10 @@ describe('MY-001 MyInfo', () => {
     fireEvent.click(screen.getAllByRole('button', { name: T.logout }).at(-1)!)
     await findScreen('AUTH-001')
     expect(callsTo(fetchMock, API_PATHS.logout)).toHaveLength(1)
+    const sent = callsTo(fetchMock, API_PATHS.logout)[0]![1]!
+    expect(new Headers(sent.headers).get('Content-Type')).toBe(
+      'application/json',
+    )
+    expect(sent.body).toBe('{}')
   })
 })

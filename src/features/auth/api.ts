@@ -57,7 +57,7 @@ export const exchangeLogin = () =>
     { skipRenewal: true },
   )
 
-export const logout = () => api.post<void>(API_PATHS.logout)
+export const logout = () => api.post<void>(API_PATHS.logout, {})
 
 export const checkHandle = (handle: string, signal?: AbortSignal) =>
   api.get<{ available: boolean }>(API_PATHS.handleAvailability, {

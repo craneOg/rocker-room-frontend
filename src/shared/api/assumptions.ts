@@ -2,7 +2,7 @@
 // Revise this file once the API revision (2.1) is confirmed.
 
 export const API_PATHS = {
-  tokenRenewal: '/api/v1/auth/token-renewals',
+  tokenRenewal: '/api/v1/auth/refresh',
   kakaoAuthorize: '/api/v1/auth/kakao/authorize',
   exchange: '/api/v1/auth/exchange',
   me: '/api/v1/me',

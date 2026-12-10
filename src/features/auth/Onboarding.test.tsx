@@ -425,5 +425,10 @@ describe('AUTH-002', () => {
     await findScreen('AUTH-001')
     expect(router.state.location.pathname).toBe('/')
     expect(callsTo(fetchMock, API_PATHS.logout)).toHaveLength(1)
+    const sent = callsTo(fetchMock, API_PATHS.logout)[0]![1]!
+    expect(new Headers(sent.headers).get('Content-Type')).toBe(
+      'application/json',
+    )
+    expect(sent.body).toBe('{}')
   })
 })
