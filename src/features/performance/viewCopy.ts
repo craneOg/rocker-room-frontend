@@ -80,6 +80,12 @@ export const VIEW_COPY = {
   // PERF-003 (the spec example): never saved. An empty save is "입력 완료 0칸" (API-101).
   progressAvailabilityEmpty: '미입력',
   progressAvailability: (n: number) => `입력 완료 ${n}칸`,
+  // assumed: the spec gives no copy for the quick buttons and the readiness section.
+  open: '열기',
+  close: '닫기',
+  readyTitle: '준비 점검',
+  readySummary: (done: number, total: number) =>
+    `확정 조건 ${done}/${total} 충족`,
   summary: '공연 요약',
   tileParticipants: (n: number) => `참여자 ${n}명`,
   tileTeams: (n: number) => `팀 ${n}개`,

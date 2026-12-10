@@ -16,6 +16,7 @@ import {
   invalidatePerformance,
   lockPerformance,
   MemberInputExistsError,
+  resolvePath,
   warningsKey,
   type ChecklistItem,
   type StatusAction,
@@ -67,17 +68,6 @@ const copyOf = (id: StatusAction | 'lock'): Copy =>
         : T[id]
 
 const FLOW: Status[] = ['DRAFT', 'ACTIVE', 'LOCKED', 'FINISHED']
-
-/** Where a checklist row leads ("해결하러 가기"); mirrors the home checklist. */
-const resolvePath = (checkId: string) =>
-  ({
-    'L-01': 'setlist',
-    'L-02': 'songs',
-    'L-03': 'songs',
-    'L-04': 'teams/review',
-    'L-05': 'members',
-    'L-06': 'auditions',
-  })[checkId]
 
 /** 3: the six required conditions (✓/✕ with the unmet targets) and the warnings. */
 function Checklist({ items, base }: { items: ChecklistItem[]; base: string }) {
