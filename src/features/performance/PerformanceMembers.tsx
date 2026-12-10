@@ -8,7 +8,12 @@ import {
 import { useDeferredValue, useState } from 'react'
 import { useParams } from 'react-router'
 import { isApiError } from '../../shared/api/errors'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
+import { canAdminWrite } from '../../shared/lib/writeGuard'
 import { Badge } from '../../shared/ui/Badge'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { ReasonModal } from '../../shared/ui/ReasonModal'
@@ -59,6 +64,7 @@ export function PerformanceMembers() {
   const session = useSession()
   const qc = useQueryClient()
   const admin = isClubAdmin(session, clubId)
+  const writable = isClubWritable(session, clubId)
   const key = performanceKey(clubId, performanceId)
 
   const [tab, setTab] = useState<Tab>('approved')
@@ -110,10 +116,9 @@ export function PerformanceMembers() {
   const locked = perf?.status === 'LOCKED'
   // API-056 works in DRAFT / ACTIVE only; the button is hidden from LOCKED on (2.1).
   // Review and release exist until the performance ends or is canceled.
-  const manage =
-    admin && (locked || perf?.status === 'DRAFT' || perf?.status === 'ACTIVE')
+  const manage = admin && canAdminWrite(writable, perf?.status, 'songAndTeam')
   const canAssign =
-    admin && (perf?.status === 'DRAFT' || perf?.status === 'ACTIVE')
+    admin && writable && (perf?.status === 'DRAFT' || perf?.status === 'ACTIVE')
 
   const decide = useMutation({
     mutationFn: (v: {
@@ -181,7 +186,12 @@ export function PerformanceMembers() {
       : t === 'applied'
         ? T.tabApplied(count(t))
         : T.tabRejected(count(t))
-  const bulkable = admin && tab === 'applied' && !locked && perf !== undefined
+  const bulkable =
+    admin &&
+    tab === 'applied' &&
+    !locked &&
+    perf !== undefined &&
+    canAdminWrite(writable, perf.status, 'songAndTeam')
   const allSelected = items.length > 0 && chosen.length === items.length
 
   return (

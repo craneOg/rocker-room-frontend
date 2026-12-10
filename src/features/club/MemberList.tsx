@@ -1,8 +1,12 @@
 import { Button, TextField, Typography } from '@montage-ui/core'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
 import { COPY } from '../../shared/ui/copy'
 import {
   EmptyState,
@@ -47,6 +51,7 @@ export function MemberList() {
   const { clubId = '' } = useParams()
   const session = useSession()
   const admin = isClubAdmin(session, clubId)
+  const writable = isClubWritable(session, clubId)
 
   const [input, setInput] = useState('')
   const [statuses, setStatuses] = useState<string[]>(['ACTIVE'])
@@ -61,6 +66,9 @@ export function MemberList() {
     setSelecting(false)
     setSelected(new Map())
   }
+  useEffect(() => {
+    if (!writable && selecting) exitSelect()
+  }, [selecting, writable])
   const toggleSelected = (m: Member) =>
     setSelected((cur) => {
       const next = new Map(cur)
@@ -158,7 +166,7 @@ export function MemberList() {
         ))}
       </div>
 
-      {admin ? (
+      {admin && writable ? (
         <Button
           size="small"
           variant="outlined"
@@ -180,7 +188,7 @@ export function MemberList() {
       <ul className="member-list">
         {items.map((m) => (
           <li key={m.id} className={selecting ? 'select-row' : undefined}>
-            {selecting ? (
+            {selecting && writable ? (
               <input
                 type="checkbox"
                 aria-label={M.selectRow(memberName(m))}
@@ -234,7 +242,7 @@ export function MemberList() {
           {T.loadMore}
         </Button>
       ) : null}
-      {selecting ? (
+      {selecting && writable ? (
         <BulkBar
           clubId={clubId}
           selected={[...selected.values()]}

@@ -3,7 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { withConfirmation } from '../../shared/api/handlers'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
+import { canAdminWrite } from '../../shared/lib/writeGuard'
 import { Badge } from '../../shared/ui/Badge'
 import { feedback, warningsStore } from '../../shared/ui/feedbackBus'
 import { ErrorState, ListSkeleton } from '../../shared/ui/StateViews'
@@ -68,6 +73,7 @@ export function ScheduleDetail() {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const admin = isClubAdmin(session, clubId)
+  const writable = isClubWritable(session, clubId)
   // The form hands over the warnings of a save it just made (COM-003 #4).
   const { state } = useLocation() as { state: { warnings?: string[] } | null }
   const [saved, setSaved] = useState(state?.warnings ?? [])
@@ -161,6 +167,7 @@ export function ScheduleDetail() {
 
   if (detail.isError)
     return <ErrorState onRetry={() => void detail.refetch()} />
+  if (perf.isError) return <ErrorState onRetry={() => void perf.refetch()} />
   if (!detail.data || !s)
     return (
       <div className="schd" data-screen-id="SCHD-002">
@@ -248,7 +255,9 @@ export function ScheduleDetail() {
         </section>
       ) : null}
 
-      {admin && s.status !== 'CANCELED' ? (
+      {admin &&
+      canAdminWrite(writable, perf.data?.performance.status, 'schedule') &&
+      s.status !== 'CANCELED' ? (
         <div className="schd-actions">
           {s.status === 'TENTATIVE' ? (
             <Button

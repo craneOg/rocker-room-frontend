@@ -1,7 +1,11 @@
 import { Typography } from '@montage-ui/core'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
 import { formatKstYmd } from '../../shared/lib/time'
 import { Badge } from '../../shared/ui/Badge'
 import { ErrorState, ListSkeleton } from '../../shared/ui/StateViews'
@@ -28,6 +32,7 @@ export function MemberDetail() {
   const { clubId = '', membershipId = '' } = useParams()
   const session = useSession()
   const admin = isClubAdmin(session, clubId)
+  const writable = isClubWritable(session, clubId)
   const isSelf = session.memberships.some(
     (x) => x.clubId === clubId && x.id === membershipId,
   )
@@ -135,7 +140,7 @@ export function MemberDetail() {
           </div>
         )}
       </section>
-      {admin ? (
+      {admin && writable ? (
         <MemberActions clubId={clubId} member={m} isSelf={isSelf} />
       ) : null}
 

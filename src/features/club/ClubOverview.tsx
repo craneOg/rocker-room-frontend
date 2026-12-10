@@ -2,7 +2,11 @@ import { Avatar, Button, ContentBadge, Typography } from '@montage-ui/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
 import { ErrorState, ListSkeleton } from '../../shared/ui/StateViews'
 import { countMembers, getClub, getMember } from './api'
 import { CLUB_TYPE_LABEL, MEMBER_COPY as T } from './copy'
@@ -36,6 +40,7 @@ export function ClubOverview() {
   const { clubId = '' } = useParams()
   const session = useSession()
   const admin = isClubAdmin(session, clubId)
+  const writable = isClubWritable(session, clubId)
   const own = session.memberships.find((m) => m.clubId === clubId)
   const [editing, setEditing] = useState(false)
 
@@ -66,6 +71,8 @@ export function ClubOverview() {
   const c = club.data
   // A GUEST's club answer has no status: the session's membership carries it too.
   const status = 'status' in c ? c.status : own?.club.status
+  const canEditClub =
+    admin && (status !== 'INACTIVE' || session.me?.isSuperAdmin === true)
   const base = `/clubs/${clubId}`
   const myExtra = mine.data
     ? [memberName(mine.data), ...mine.data.parts.map((p) => p.name)].join(' · ')
@@ -113,7 +120,7 @@ export function ClubOverview() {
             {status === 'INACTIVE' ? T.inactive : T.statusActive}
           </Typography>
         </div>
-        {admin ? (
+        {canEditClub && writable ? (
           <Button
             size="small"
             variant="outlined"
@@ -124,7 +131,7 @@ export function ClubOverview() {
           </Button>
         ) : null}
       </section>
-      {editing && 'status' in c ? (
+      {editing && 'status' in c && canEditClub && writable ? (
         <ClubEditModal club={c} onClose={() => setEditing(false)} />
       ) : null}
 
@@ -142,7 +149,9 @@ export function ClubOverview() {
         {admin ? (
           <>
             <MenuRow to={`${base}/join-requests`} label={T.menuJoinRequests} />
-            <MenuRow to={`${base}/members/new`} label={T.menuAddMember} />
+            {writable ? (
+              <MenuRow to={`${base}/members/new`} label={T.menuAddMember} />
+            ) : null}
             <MenuRow to={`${base}/join-code`} label={T.menuJoinCode} />
             <MenuRow to={`${base}/parts`} label={T.menuParts} />
           </>

@@ -2,6 +2,7 @@ import { Button, TextField, Typography } from '@montage-ui/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import { isClubWritable, useSession } from '../../shared/auth/session'
 import { FormField } from '../../shared/ui/FormField'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { EmptyState, ListSkeleton } from '../../shared/ui/StateViews'
@@ -32,6 +33,7 @@ export function reorder(parts: Part[], from: number, to: number): Part[] {
 /** CLUB-107: add, rename, reorder and deactivate the club's parts (officers only). */
 export function PartSettings() {
   const { clubId = '' } = useParams()
+  const writable = isClubWritable(useSession(), clubId)
   const queryClient = useQueryClient()
   const key = ['club', clubId, 'parts']
   const parts = useQuery({ queryKey: key, queryFn: () => getParts(clubId) })
@@ -190,7 +192,7 @@ export function PartSettings() {
               setDragIndex(undefined)
             }}
           >
-            {editing?.id === part.id ? (
+            {writable && editing?.id === part.id ? (
               <form
                 className="club-code-row"
                 onSubmit={(e) =>
@@ -223,15 +225,17 @@ export function PartSettings() {
             ) : (
               <>
                 <div className="start-card-actions">
-                  <span
-                    role="img"
-                    aria-label={T.dragHandle(part.name)}
-                    className="part-handle"
-                    draggable
-                    onDragStart={() => setDragIndex(i)}
-                  >
-                    ≡
-                  </span>
+                  {writable ? (
+                    <span
+                      role="img"
+                      aria-label={T.dragHandle(part.name)}
+                      className="part-handle"
+                      draggable
+                      onDragStart={() => setDragIndex(i)}
+                    >
+                      ≡
+                    </span>
+                  ) : null}
                   <div className="start-card-text">
                     <Typography variant="body1" weight="bold">
                       {part.name}
@@ -244,96 +248,102 @@ export function PartSettings() {
                     </Typography>
                   </div>
                 </div>
-                <div className="start-card-actions">
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="assistive"
-                    disabled={i === 0 || saveOrder.isPending}
-                    onClick={() => move(i, i - 1)}
-                  >
-                    {T.moveUp}
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="assistive"
-                    disabled={i === active.length - 1 || saveOrder.isPending}
-                    onClick={() => move(i, i + 1)}
-                  >
-                    {T.moveDown}
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="assistive"
-                    onClick={() => {
-                      setError(undefined)
-                      setAdding(null)
-                      setEditing({ id: part.id, name: part.name })
-                    }}
-                  >
-                    {T.rename}
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="assistive"
-                    disabled={setActive.isPending}
-                    onClick={() => void deactivate(part)}
-                  >
-                    {T.deactivate}
-                  </Button>
-                </div>
+                {writable ? (
+                  <div className="start-card-actions">
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="assistive"
+                      disabled={i === 0 || saveOrder.isPending}
+                      onClick={() => move(i, i - 1)}
+                    >
+                      {T.moveUp}
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="assistive"
+                      disabled={i === active.length - 1 || saveOrder.isPending}
+                      onClick={() => move(i, i + 1)}
+                    >
+                      {T.moveDown}
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="assistive"
+                      onClick={() => {
+                        setError(undefined)
+                        setAdding(null)
+                        setEditing({ id: part.id, name: part.name })
+                      }}
+                    >
+                      {T.rename}
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="assistive"
+                      disabled={setActive.isPending}
+                      onClick={() => void deactivate(part)}
+                    >
+                      {T.deactivate}
+                    </Button>
+                  </div>
+                ) : null}
               </>
             )}
           </article>
         ))}
       </section>
 
-      <section className="start-section">
-        {adding === null ? (
-          <Button
-            variant="outlined"
-            color="assistive"
-            onClick={() => {
-              setError(undefined)
-              setEditing(null)
-              setAdding('')
-            }}
-          >
-            {T.addPart}
-          </Button>
-        ) : (
-          <form
-            className="club-code-row"
-            onSubmit={(e) =>
-              submit(
-                adding,
-                (name) => create.mutate({ name, order: nextOrder }),
-                e,
-              )
-            }
-          >
-            {nameField(adding, setAdding)}
-            <Button type="submit" size="large" loading={create.isPending}>
-              {T.save}
-            </Button>
+      {writable ? (
+        <section className="start-section">
+          {adding === null ? (
             <Button
-              type="button"
-              size="large"
               variant="outlined"
               color="assistive"
               onClick={() => {
-                setAdding(null)
                 setError(undefined)
+                setEditing(null)
+                setAdding('')
               }}
             >
-              {T.cancel}
+              {T.addPart}
             </Button>
-          </form>
-        )}
-      </section>
+          ) : (
+            <form
+              className="club-code-row"
+              onSubmit={(e) =>
+                submit(
+                  adding,
+                  (name) => create.mutate({ name, order: nextOrder }),
+                  e,
+                )
+              }
+            >
+              {nameField(adding, setAdding)}
+              <Button type="submit" size="large" loading={create.isPending}>
+                {T.save}
+              </Button>
+              {writable ? (
+                <Button
+                  type="button"
+                  size="large"
+                  variant="outlined"
+                  color="assistive"
+                  onClick={() => {
+                    setAdding(null)
+                    setError(undefined)
+                  }}
+                >
+                  {T.cancel}
+                </Button>
+              ) : null}
+            </form>
+          )}
+        </section>
+      ) : null}
 
       {inactive.length > 0 ? (
         <details className="start-section">
@@ -355,15 +365,17 @@ export function PartSettings() {
                   {T.members(part.memberCount ?? 0)}
                 </Typography>
               </div>
-              <Button
-                size="small"
-                variant="outlined"
-                color="assistive"
-                disabled={setActive.isPending}
-                onClick={() => setActive.mutate({ part, isActive: true })}
-              >
-                {T.reactivate}
-              </Button>
+              {writable ? (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="assistive"
+                  disabled={setActive.isPending}
+                  onClick={() => setActive.mutate({ part, isActive: true })}
+                >
+                  {T.reactivate}
+                </Button>
+              ) : null}
             </article>
           ))}
         </details>

@@ -10,7 +10,7 @@ import {
 import { withRuleCopy } from '../club/manageApi'
 import { ActionModal, RadioList, showRuleCopy } from '../club/ManageBits'
 import { useParams } from 'react-router'
-import { isOpen, refreshSongs, useSongContext } from './songBits'
+import { canMemberWrite, refreshSongs, useSongContext } from './songBits'
 import { ANSWER_LABEL, SONG_COPY as T } from './songCopy'
 import {
   boardKey,
@@ -41,6 +41,7 @@ function ProxySheet({
   cell,
   board,
   ctx,
+  editable,
   onClose,
 }: {
   ids: { clubId: string; performanceId: string }
@@ -48,6 +49,7 @@ function ProxySheet({
   cell: Cell
   board: EvaluationBoard
   ctx: ReturnType<typeof useSongContext>
+  editable: boolean
   onClose: () => void
 }) {
   const qc = useQueryClient()
@@ -128,9 +130,11 @@ function ProxySheet({
       title={T.proxyTitle(cell.displayName)}
       actionLabel={T.save}
       loading={run.isPending}
-      actionDisabled={!ready}
+      actionDisabled={!ready || !editable}
       onClose={onClose}
-      onSubmit={() => run.mutate()}
+      onSubmit={() => {
+        if (editable) run.mutate()
+      }}
     >
       <Typography variant="body2" weight="bold">
         {cell.title}
@@ -200,7 +204,9 @@ function ProxySheet({
           variant="outlined"
           color="assistive"
           loading={cancel.isPending}
-          onClick={() => cancel.mutate()}
+          onClick={() => {
+            if (editable) cancel.mutate()
+          }}
         >
           {T.proxyCancel}
         </Button>
@@ -214,7 +220,7 @@ function ProxySheet({
 export function SongStatus() {
   const { clubId = '', performanceId = '' } = useParams()
   const ctx = useSongContext(clubId, performanceId)
-  const { perf, policy } = ctx
+  const { perf, policy, writable } = ctx
   const [tab, setTab] = useState<Tab>('PLAYABILITY')
   const [teamId, setTeamId] = useState('')
   const [sortDesc, setSortDesc] = useState(false)
@@ -232,10 +238,21 @@ export function SongStatus() {
   if (ctx.error || !perf || !policy) return <ErrorState onRetry={ctx.refetch} />
 
   const open =
-    perf.status === 'ACTIVE' &&
-    (tab === 'PLAYABILITY'
-      ? isOpen(policy.playabilityState, policy.playabilityDeadline)
-      : isOpen(policy.voteState, policy.voteDeadline))
+    tab === 'PLAYABILITY'
+      ? canMemberWrite(
+          writable,
+          perf.status,
+          'playability',
+          policy.playabilityState,
+          policy.playabilityDeadline,
+        )
+      : canMemberWrite(
+          writable,
+          perf.status,
+          'vote',
+          policy.voteState,
+          policy.voteDeadline,
+        )
   const b = board.data
   const members = b?.members ?? []
   const total = (s: EvaluationBoard['songs'][number]) =>
@@ -407,13 +424,14 @@ export function SongStatus() {
         </>
       ) : null}
 
-      {cell && b ? (
+      {cell && b && open ? (
         <ProxySheet
           ids={{ clubId, performanceId }}
           tab={tab}
           cell={cell}
           board={b}
           ctx={ctx}
+          editable={open}
           onClose={() => setCell(undefined)}
         />
       ) : null}

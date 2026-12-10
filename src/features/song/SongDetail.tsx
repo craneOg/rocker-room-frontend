@@ -11,11 +11,12 @@ import { Badge } from '../../shared/ui/Badge'
 import { WarningBanner } from '../../shared/ui/WarningBanner'
 import { ErrorState, ListSkeleton } from '../../shared/ui/StateViews'
 import {
+  canAdminWrite,
+  canMemberWrite,
   decisionsFor,
   DECISION_LABEL,
   inScope,
   inputRights,
-  isOpen,
   useArrivalWarnings,
   useSongContext,
 } from './songBits'
@@ -62,7 +63,7 @@ export function SongDetail() {
   const isProposer = ctx.membershipId === song.proposedBy.membershipId
   const rights = inputRights(song, perf, policy, me)
   const scoped = inScope(song, me)
-  const base = candidate && perf.status === 'ACTIVE' && scoped
+  const base = candidate && ctx.writable && perf.status === 'ACTIVE' && scoped
   const showPlayability =
     base &&
     policy.playabilityState !== 'DISABLED' &&
@@ -70,18 +71,25 @@ export function SongDetail() {
   const showVote =
     base && policy.voteState !== 'DISABLED' && me?.status === 'APPROVED'
   const withdrawn = song.status === 'WITHDRAWN'
-  const decisions = admin ? decisionsFor(song.status, perf.status) : []
+  const canAdmin =
+    admin && canAdminWrite(ctx.writable, perf.status, 'songAndTeam')
+  const decisions = canAdmin ? decisionsFor(song.status, perf.status) : []
   const canEdit =
-    admin && candidate && ['DRAFT', 'ACTIVE'].includes(perf.status)
-  const canRemove = admin && candidate && !over
+    canAdmin && candidate && ['DRAFT', 'ACTIVE'].includes(perf.status)
+  const canRemove = canAdmin && candidate && !over
   const canWithdraw =
     isProposer &&
     candidate &&
-    perf.status === 'ACTIVE' &&
-    isOpen(policy.candidateState, policy.candidateDeadline)
+    canMemberWrite(
+      ctx.writable,
+      perf.status,
+      'candidate',
+      policy.candidateState,
+      policy.candidateDeadline,
+    )
   const showMenu = canEdit || canRemove || canWithdraw
   const canEditRequirements =
-    admin && !withdrawn && !over && song.status !== 'REJECTED'
+    canAdmin && !withdrawn && !over && song.status !== 'REJECTED'
   const byStart = [...schedules].sort(
     (a, b) => Date.parse(a.startAt) - Date.parse(b.startAt),
   )
@@ -170,7 +178,7 @@ export function SongDetail() {
               <dt>{T.assignedTeamLabel}</dt>
               <dd>
                 {song.assignedTeamName ?? T.noTeam}
-                {admin && !over ? (
+                {canAdmin ? (
                   <Button
                     size="small"
                     variant="outlined"
@@ -290,7 +298,7 @@ export function SongDetail() {
                 <Typography variant="body1" weight="bold">
                   {T.playersTitle}
                 </Typography>
-                {admin && !over ? (
+                {canAdmin ? (
                   <Link to="players" className="song-link-button">
                     {T.assignPlayers}
                   </Link>
@@ -304,13 +312,13 @@ export function SongDetail() {
             </section>
           ) : null}
 
-          {auditions.length > 0 || (admin && !over) ? (
+          {auditions.length > 0 || canAdmin ? (
             <section className="song-section" aria-label={T.auditionsTitle}>
               <div className="song-card-head">
                 <Typography variant="body1" weight="bold">
                   {T.auditionsTitle}
                 </Typography>
-                {admin && !over ? (
+                {canAdmin ? (
                   <Link
                     to={`/clubs/${clubId}/performances/${performanceId}/auditions/new?songId=${songId}`}
                     className="song-link-button"

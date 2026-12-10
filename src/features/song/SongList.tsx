@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useDeferredValue, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { formatKstDay } from '../../shared/lib/time'
+import { isOpen } from '../../shared/lib/writeGuard'
 import { Badge } from '../../shared/ui/Badge'
 import { WarningBanner } from '../../shared/ui/WarningBanner'
 import {
@@ -11,10 +12,10 @@ import {
   ListSkeleton,
 } from '../../shared/ui/StateViews'
 import {
-  decisionsFor,
+  canMemberWrite,
   DECISION_LABEL,
+  decisionsFor,
   inputRights,
-  isOpen,
   useArrivalWarnings,
   useSongContext,
   type SongContext,
@@ -67,21 +68,39 @@ function SongItem({
   base: { clubId: string; performanceId: string }
   onSheet: (a: SheetAction, songId: string) => void
 }) {
-  const { policy, perf, me, admin } = ctx
+  const { policy, perf, me, admin, writable } = ctx
   const path = `/clubs/${base.clubId}/performances/${base.performanceId}/songs/${song.id}`
   const rights = inputRights(song, perf, policy, me)
   const showVoteSummary = policy?.voteState !== 'DISABLED'
   const showPlaySummary = policy?.playabilityState !== 'DISABLED'
   const e = song.evaluation
-  const decisions = admin ? decisionsFor(song.status, perf?.status) : []
+  const decisions =
+    admin && writable ? decisionsFor(song.status, perf?.status) : []
   const candidate = song.status === 'PROPOSED'
   // Input rows exist while the feature is on; a closed one shows no buttons.
   const voteOn =
     candidate &&
     policy !== undefined &&
-    isOpen(policy.voteState, policy.voteDeadline)
+    canMemberWrite(
+      writable,
+      perf?.status,
+      'vote',
+      policy.voteState,
+      policy.voteDeadline,
+    )
   const playOn =
     candidate &&
+    policy !== undefined &&
+    canMemberWrite(
+      writable,
+      perf?.status,
+      'playability',
+      policy.playabilityState,
+      policy.playabilityDeadline,
+    )
+  const voteSummaryOn =
+    policy !== undefined && isOpen(policy.voteState, policy.voteDeadline)
+  const playSummaryOn =
     policy !== undefined &&
     isOpen(policy.playabilityState, policy.playabilityDeadline)
   return (
@@ -130,14 +149,14 @@ function SongItem({
 
       {candidate ? (
         <div className="song-summary">
-          {showVoteSummary && voteOn ? (
+          {showVoteSummary && voteSummaryOn ? (
             <span>
               {policy?.voteMethod === 'SCORE'
                 ? T.voteSummaryScore(e.scoreAverage, e.voteCount)
                 : T.voteSummaryApproval(e.voteCount)}
             </span>
           ) : null}
-          {showPlaySummary && playOn ? (
+          {showPlaySummary && playSummaryOn ? (
             <span>
               {T.playabilitySummary(
                 e.playability.POSSIBLE ?? 0,
@@ -210,7 +229,7 @@ export function SongList() {
   const navigate = useNavigate()
   const [arrival, clearArrival] = useArrivalWarnings()
   const ctx = useSongContext(clubId, performanceId)
-  const { perf, policy, me, admin } = ctx
+  const { perf, policy, me, admin, writable } = ctx
   const base = { clubId, performanceId }
 
   const [status, setStatus] = useState<SongStatus>('PROPOSED')
@@ -250,14 +269,21 @@ export function SongList() {
   const first = songs.data?.pages[0]
 
   const candidateOpen =
-    !!policy && isOpen(policy.candidateState, policy.candidateDeadline)
+    !!policy &&
+    canMemberWrite(
+      writable,
+      perf?.status,
+      'candidate',
+      policy.candidateState,
+      policy.candidateDeadline,
+    )
   const playabilityOpen = policy?.playabilityState === 'OPEN'
   const voteOpen = policy?.voteState === 'OPEN'
   const participant = me?.status === 'APPLIED' || me?.status === 'APPROVED'
-  const canPropose = perf?.status === 'ACTIVE' && candidateOpen && participant
+  const canPropose = candidateOpen && participant
   const adminRegister =
-    admin && (perf?.status === 'DRAFT' || perf?.status === 'ACTIVE')
-  const adminLocked = admin && perf?.status === 'LOCKED'
+    admin && writable && (perf?.status === 'DRAFT' || perf?.status === 'ACTIVE')
+  const adminLocked = admin && writable && perf?.status === 'LOCKED'
   const filtered =
     proposedByMe || unresponded || q !== '' || teamId !== undefined
 

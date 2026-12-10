@@ -2,7 +2,12 @@ import { Button, Typography } from '@montage-ui/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useBlocker, useParams } from 'react-router'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
+import { canAdminWrite } from '../../shared/lib/writeGuard'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { ReasonModal } from '../../shared/ui/ReasonModal'
 import {
@@ -40,6 +45,7 @@ export function Setlist() {
   const session = useSession()
   const qc = useQueryClient()
   const admin = isClubAdmin(session, clubId)
+  const writable = isClubWritable(session, clubId)
   const key = performanceKey(clubId, performanceId)
 
   const [showPlayers, setShowPlayers] = useState(false)
@@ -69,8 +75,7 @@ export function Setlist() {
   const view = draft ?? base
   const status = detail.data?.performance.status
   const locked = status === 'LOCKED'
-  const editable =
-    admin && (status === 'DRAFT' || status === 'ACTIVE' || status === 'LOCKED')
+  const editable = admin && canAdminWrite(writable, status, 'songAndTeam')
   const dirty = draft !== null && !sameArrangement(draft, base)
   const mineId = mine.data?.id
 
@@ -342,7 +347,7 @@ export function Setlist() {
         </>
       ) : null}
 
-      {draft ? (
+      {draft && editable ? (
         <div className="setlist-bar" role="group" aria-label={T.edit}>
           <Button
             variant="outlined"
@@ -352,18 +357,22 @@ export function Setlist() {
           >
             {T.cancel}
           </Button>
-          <Button
-            loading={save.isPending}
-            disabled={!dirty}
-            onClick={() => (locked ? setAsking(true) : save.mutate(undefined))}
-          >
-            {T.save}
-          </Button>
+          {editable ? (
+            <Button
+              loading={save.isPending}
+              disabled={!dirty}
+              onClick={() =>
+                locked ? setAsking(true) : save.mutate(undefined)
+              }
+            >
+              {T.save}
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
       <ReasonModal
-        open={asking}
+        open={asking && editable}
         title={T.reasonTitle}
         description={T.reasonDescription}
         actionLabel={T.save}

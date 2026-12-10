@@ -2,7 +2,12 @@ import { Button, Typography } from '@montage-ui/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { isClubAdmin, useSession } from '../../shared/auth/session'
+import {
+  isClubAdmin,
+  isClubWritable,
+  useSession,
+} from '../../shared/auth/session'
+import { canAdminWrite, canMemberWrite } from '../../shared/lib/writeGuard'
 import {
   formatKstDay,
   formatKstShort,
@@ -357,25 +362,24 @@ export function PerformanceDetail() {
     )
 
   const { performance: p, policy, counts, nextSchedule } = detail.data
+  const writable = isClubWritable(session, clubId)
   const mine = me.data ?? null
   const active = p.status === 'ACTIVE'
-  const applicationOpen =
-    active &&
-    policy.applicationState === 'OPEN' &&
-    (policy.applicationDeadline === null ||
-      Date.parse(policy.applicationDeadline) > Date.now())
+  const applicationOpen = canMemberWrite(
+    writable,
+    p.status,
+    'application',
+    policy.applicationState,
+    policy.applicationDeadline,
+  )
   // Graduated and guest members cannot apply (P-01); an unreadable type is treated as unknown.
   const guestLike = graduated || self.data?.memberType === 'GUEST'
   const canApply =
     applicationOpen && !graduated && self.data?.memberType === 'REGULAR'
   const typeKnown = graduated || self.isSuccess || self.isError
   const rows = featureRows(detail.data, mine, base, canApply)
-  // D-13: no quick buttons once locked; G-08: none while the club is inactive (as PERF-001).
-  const inactive = session.memberships.some(
-    (m) => m.clubId === clubId && m.club.status === 'INACTIVE',
-  )
-  const canQuick =
-    admin && !inactive && (p.status === 'DRAFT' || p.status === 'ACTIVE')
+  // D-13: no quick buttons once locked; G-08: none while the club is inactive.
+  const canQuick = admin && canAdminWrite(writable, p.status, 'policy')
   const toggleRow = (r: FeatureRow) => {
     const next = r.state === 'OPEN' ? 'CLOSED' : 'OPEN'
     // F-04: opening availability needs a practice season; set it in PERF-004 first.
@@ -455,7 +459,7 @@ export function PerformanceDetail() {
         guestLike={guestLike}
         typeKnown={typeKnown}
         applicationOpen={applicationOpen}
-        actionable={active}
+        actionable={active && writable}
         base={base}
         onApply={() => setSheet('apply')}
         onWithdraw={() => setSheet('withdraw')}

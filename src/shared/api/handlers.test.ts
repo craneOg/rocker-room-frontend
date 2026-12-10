@@ -80,6 +80,14 @@ describe('handleApiError', () => {
     expect(dialog).not.toHaveBeenCalled()
   })
 
+  it('leaves 502 handling to the withdrawal owner only', async () => {
+    await handleApiError(err('UNKNOWN', 502), undefined, ['me', 'withdrawal'])
+    expect(toast).not.toHaveBeenCalled()
+
+    await handleApiError(err('UNKNOWN', 502), undefined, ['me', 'profile'])
+    expect(toast).toHaveBeenCalledWith(COPY.unknownError, 'negative')
+  })
+
   it('is wired into the QueryClient caches', async () => {
     const qc: QueryClient = new QueryClient(createCaches(() => qc))
     await qc

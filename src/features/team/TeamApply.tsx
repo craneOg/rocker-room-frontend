@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { formatKstShort } from '../../shared/lib/time'
+import { canMemberWrite } from '../../shared/lib/writeGuard'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { FormField } from '../../shared/ui/FormField'
 import { EmptyState, ErrorState, PageLoading } from '../../shared/ui/StateViews'
@@ -40,9 +41,13 @@ export function TeamApply() {
   const teamId = params.get('teamId')
   if (c.detail.isPending) return <PageLoading />
   const open =
-    c.perf?.status === 'ACTIVE' &&
-    c.policy?.teamApplicationState === 'OPEN' &&
-    c.regular
+    canMemberWrite(
+      c.writable,
+      c.perf?.status,
+      'team',
+      c.policy?.teamApplicationState ?? 'DISABLED',
+      c.policy?.teamApplicationDeadline ?? null,
+    ) && c.regular
   // A saved application stays readable (and its leader can still withdraw) after the window closes.
   if (teamId === null)
     return open ? (
@@ -224,9 +229,18 @@ function ApplyEdit({ c, teamId }: { c: Ctx; teamId: string }) {
 
   const { team, members } = d
   const iAmLeader = team.leaderMembershipId === c.myMembershipId
+  const isDraft = team.status === 'DRAFT' && iAmLeader
+  const teamOpen = canMemberWrite(
+    c.writable,
+    c.perf?.status,
+    'team',
+    c.policy?.teamApplicationState ?? 'DISABLED',
+    c.policy?.teamApplicationDeadline ?? null,
+  )
+  const activeWritable = c.writable && c.perf?.status === 'ACTIVE'
+  const canWithdraw = isDraft && activeWritable
   // A finished performance keeps its applications as a record only.
-  const draft =
-    team.status === 'DRAFT' && iAmLeader && c.perf?.status !== 'FINISHED'
+  const draft = team.status === 'DRAFT' && iAmLeader && teamOpen
   const name = typed ?? team.name
   const call = {
     clubId: c.clubId,
@@ -505,7 +519,17 @@ function ApplyEdit({ c, teamId }: { c: Ctx; teamId: string }) {
               </Button>
             </>
           ) : null}
-          {team.status === 'SUBMITTED' ? (
+          {canWithdraw && !draft ? (
+            <Button
+              variant="outlined"
+              color="assistive"
+              loading={write.isPending}
+              onClick={() => void withdraw()}
+            >
+              {T.deleteDraft}
+            </Button>
+          ) : null}
+          {team.status === 'SUBMITTED' && activeWritable ? (
             <>
               <Button
                 variant="outlined"
@@ -521,7 +545,7 @@ function ApplyEdit({ c, teamId }: { c: Ctx; teamId: string }) {
             </>
           ) : null}
           {(team.status === 'REJECTED' || team.status === 'WITHDRAWN') &&
-          c.perf?.status === 'ACTIVE' ? (
+          activeWritable ? (
             <Button
               loading={write.isPending}
               onClick={() => go('reopen', T.reopened)}

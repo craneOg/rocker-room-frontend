@@ -13,11 +13,18 @@ import {
 export async function handleApiError(
   error: unknown,
   queryClient?: QueryClient,
+  requestKey?: readonly unknown[],
 ): Promise<void> {
   if (error instanceof ConfirmationDeclinedError) return
   if (!(error instanceof ApiError)) return
-  // 502 Bad Gateway (e.g. API-009 Kakao unlink failure) is handled with retry guidance at the call site.
-  if (error.status === 502) return
+  // API-009's withdrawal screen owns the retry guidance for Kakao unlink failures.
+  if (
+    error.status === 502 &&
+    requestKey?.[0] === 'me' &&
+    requestKey?.[1] === 'withdrawal'
+  )
+    return
+
   switch (error.code) {
     case 'VERSION_CONFLICT': {
       await feedback.dialog({
@@ -74,10 +81,12 @@ export async function handleApiError(
 export function createCaches(getClient: () => QueryClient) {
   return {
     queryCache: new QueryCache({
-      onError: (e) => void handleApiError(e, getClient()),
+      onError: (e, query) =>
+        void handleApiError(e, getClient(), query.queryKey),
     }),
     mutationCache: new MutationCache({
-      onError: (e) => void handleApiError(e, getClient()),
+      onError: (e, _variables, _context, mutation) =>
+        void handleApiError(e, getClient(), mutation.options.mutationKey),
       onSuccess: (data) => {
         const warnings = extractWarnings(data)
         if (warnings.length > 0) warningsStore.set(warnings)

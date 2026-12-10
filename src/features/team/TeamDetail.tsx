@@ -2,6 +2,7 @@ import { Avatar, TextField, Typography } from '@montage-ui/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { canAdminWrite, canMemberWrite } from '../../shared/lib/writeGuard'
 import { Badge } from '../../shared/ui/Badge'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { ErrorState, ListSkeleton } from '../../shared/ui/StateViews'
@@ -95,9 +96,18 @@ export function TeamDetail() {
   const isMember = members.some((m) => m.membershipId === c.myMembershipId)
   // Officers edit while the performance lives on (LOCKED needs a reason); a leader edits own DRAFT team (API-064 ~ 068).
   const canEdit =
-    (c.admin && (perfStatus === 'DRAFT' || active || locked)) ||
-    (iAmLeader && team.status === 'DRAFT' && active)
+    (c.admin && canAdminWrite(c.writable, perfStatus, 'songAndTeam')) ||
+    (iAmLeader &&
+      team.status === 'DRAFT' &&
+      canMemberWrite(
+        c.writable,
+        perfStatus,
+        'team',
+        c.policy?.teamApplicationState ?? 'DISABLED',
+        c.policy?.teamApplicationDeadline ?? null,
+      ))
   const canReopen =
+    c.writable &&
     (c.admin || iAmLeader) &&
     active &&
     (team.status === 'REJECTED' || team.status === 'WITHDRAWN')
@@ -109,7 +119,8 @@ export function TeamDetail() {
     done: string,
     onDone?: () => void,
     onFail?: () => void,
-  ) =>
+  ) => {
+    if (!canEdit) return
     gate.ask(reasonForEdit, {
       title: T.lockedTitle,
       description: T.lockedHint,
@@ -117,6 +128,7 @@ export function TeamDetail() {
       run: (reason) =>
         write.mutate({ run: () => call(reason), done, onDone, onFail }),
     })
+  }
 
   const defaultTeam = async () => {
     if (
@@ -179,7 +191,13 @@ export function TeamDetail() {
         setRenaming(true)
       },
     ])
-  if (c.admin && c.isBand && team.status === 'APPROVED' && !team.isDefault)
+  if (
+    c.admin &&
+    canAdminWrite(c.writable, perfStatus, 'songAndTeam') &&
+    c.isBand &&
+    team.status === 'APPROVED' &&
+    !team.isDefault
+  )
     menu.push([T.menuSetDefault, () => void defaultTeam()])
   if (canReopen)
     menu.push([
@@ -195,7 +213,7 @@ export function TeamDetail() {
     ])
   // ponytail: the server's reason for refusing to disband the default team is unconfirmed; the global
   // STATE_CONFLICT dialog shows its message.
-  if (c.admin && active && team.status === 'APPROVED')
+  if (c.admin && c.writable && active && team.status === 'APPROVED')
     menu.push([
       T.menuDisband,
       () =>
@@ -203,6 +221,7 @@ export function TeamDetail() {
     ])
   if (
     c.admin &&
+    c.writable &&
     active &&
     (team.status === 'DRAFT' || team.status === 'SUBMITTED')
   )
@@ -217,7 +236,11 @@ export function TeamDetail() {
         ),
     ])
   const reviewable =
-    c.admin && team.status === 'SUBMITTED' && team.source === 'SELF' && active
+    c.admin &&
+    c.writable &&
+    team.status === 'SUBMITTED' &&
+    team.source === 'SELF' &&
+    active
 
   const maxCount = Math.max(1, ...team.partSummary.map((p) => p.count))
   // ponytail: the member's own registered parts are not in API-063, so every active part is offered.
@@ -455,7 +478,13 @@ export function TeamDetail() {
             ))}
           </ul>
         )}
-        {(isMember || c.admin) && c.policy?.candidateState === 'OPEN' ? (
+        {canMemberWrite(
+          c.writable,
+          perfStatus,
+          'candidate',
+          c.policy?.candidateState ?? 'DISABLED',
+          c.policy?.candidateDeadline ?? null,
+        ) ? (
           <Link to={`${c.base}/songs/new?teamId=${team.id}`}>
             {`+ ${T.proposeSong}`}
           </Link>
@@ -477,7 +506,7 @@ export function TeamDetail() {
         </Link>
       ) : null}
 
-      {renaming ? (
+      {renaming && canEdit ? (
         <ActionModal
           open
           title={T.renameTitle}
@@ -507,7 +536,7 @@ export function TeamDetail() {
         </ActionModal>
       ) : null}
 
-      {partFor ? (
+      {partFor && canEdit ? (
         <ActionModal
           open
           title={T.partPickTitle(partFor.displayName)}
@@ -536,7 +565,7 @@ export function TeamDetail() {
         </ActionModal>
       ) : null}
 
-      {removing ? (
+      {removing && canEdit ? (
         <ActionModal
           open
           title={T.removeTitle(removing.displayName)}
@@ -567,7 +596,7 @@ export function TeamDetail() {
         </ActionModal>
       ) : null}
 
-      {adding ? (
+      {adding && canEdit ? (
         <MemberPicker
           c={c}
           source={c.admin ? 'participants' : 'club'}
