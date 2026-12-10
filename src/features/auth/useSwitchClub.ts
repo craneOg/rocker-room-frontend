@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { saveLastClubId } from '../../shared/lib/lastClub'
 import { putLastViewed } from './api'
@@ -8,9 +9,12 @@ import { putLastViewed } from './api'
  */
 export function useSwitchClub() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   return async (membershipId: string, clubId: string) => {
     saveLastClubId(clubId)
     await putLastViewed(membershipId).catch(() => undefined)
+    // The list is ordered by last viewed, so read it again.
+    void queryClient.invalidateQueries({ queryKey: ['me', 'memberships'] })
     navigate(`/clubs/${clubId}`)
   }
 }

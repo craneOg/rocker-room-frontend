@@ -92,5 +92,11 @@ describe('COM-001 / HOME-002 club switcher', () => {
     expect(call?.[1]?.method).toBe('PUT')
     expect(call?.[1]?.body).toBe('{}')
     expect(localStorage.getItem('lastClubId')).toBe('2')
+    // the "recently viewed" order comes from the server, so the list is read again
+    await waitFor(() =>
+      expect(callsTo(fetchMock, API_PATHS.memberships).length).toBeGreaterThan(
+        1,
+      ),
+    )
   })
 })
