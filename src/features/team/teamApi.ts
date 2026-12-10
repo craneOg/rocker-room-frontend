@@ -72,6 +72,8 @@ export type TeamMemberRow = {
   partId: string | null
   partName: string | null
   isLeader: boolean
+  /** Optional: API-063 creator of a SELF application; absent until the server sends it = false (UI-17). */
+  isCreator?: boolean
   /** false: the representative part is not one of the member's own registered parts (T-11). */
   isRegisteredPart: boolean
   participationStatus: ParticipationStatus

@@ -9,7 +9,11 @@ import { formatKstDay } from '../../shared/lib/time'
 import { COPY } from '../../shared/ui/copy'
 import { Badge } from '../../shared/ui/Badge'
 import { feedback } from '../../shared/ui/feedbackBus'
-import { respondToMembership, type Membership } from './api'
+import {
+  respondToMembership,
+  type Membership,
+  type MembershipList,
+} from './api'
 import { AUTH_COPY as T } from './copy'
 
 /** AUTH-003: invites, join requests and the ways to join a club. */
@@ -33,12 +37,20 @@ export function Start() {
     onSuccess: async (_, { m, action }) => {
       // The server already applied this: a failed refetch must not leave the old card (or hide the accept from the guards).
       if (action === 'accept')
-        queryClient.setQueryData<Membership[]>(['me', 'memberships'], (list) =>
-          list?.map((x) => (x.id === m.id ? { ...x, status: 'ACTIVE' } : x)),
+        queryClient.setQueryData<MembershipList>(
+          ['me', 'memberships'],
+          (d) =>
+            d && {
+              ...d,
+              items: d.items.map((x) =>
+                x.id === m.id ? { ...x, status: 'ACTIVE' } : x,
+              ),
+            },
         )
       else
-        queryClient.setQueryData<Membership[]>(['me', 'memberships'], (list) =>
-          list?.filter((x) => x.id !== m.id),
+        queryClient.setQueryData<MembershipList>(
+          ['me', 'memberships'],
+          (d) => d && { ...d, items: d.items.filter((x) => x.id !== m.id) },
         )
       await queryClient.invalidateQueries({ queryKey: ['me', 'memberships'] })
       if (action === 'accept') {

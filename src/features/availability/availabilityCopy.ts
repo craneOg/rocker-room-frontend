@@ -55,6 +55,8 @@ export const AVAIL_COPY = {
   teamGroup: '팀',
   songGroup: '곡 연주자',
   allOption: '전체 참여자',
+  // SCHD-003 link with several teams / songs (option name confirmed 2026-12-10)
+  mixOption: '선택한 대상',
   responded: (total: number, done: number) =>
     `대상 ${total}명 중 ${done}명 입력`,
   missingNames: '미입력자',

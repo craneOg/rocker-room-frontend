@@ -6,56 +6,33 @@ import {
   Typography,
 } from '@montage-ui/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { fieldErrors, isApiError } from '../../shared/api/errors'
+import { fieldErrors } from '../../shared/api/errors'
 import { useSession } from '../../shared/auth/session'
 import { COPY } from '../../shared/ui/copy'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { FormField } from '../../shared/ui/FormField'
-import {
-  updateProfile,
-  uploadProfileImage,
-  type ImageUpload,
-  type ProfilePatch,
-} from '../auth/api'
+import { updateProfile, type ImageUpload, type ProfilePatch } from '../auth/api'
 import { AUTH_COPY as A } from '../auth/copy'
+import { hasReason } from '../auth/profileImage'
+import { ProfilePhotoField } from '../auth/ProfilePhotoField'
 import {
   isNameValid,
   useHandleAvailability,
 } from '../auth/useHandleAvailability'
 import { MY_COPY as T } from './copy'
 
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024
-const IMAGE_EXTENSION = /\.(jpe?g|png|webp)$/i
-const ACCEPT = '.jpg,.jpeg,.png,.webp'
-
-const showTooLarge = () =>
-  feedback.dialog({
-    title: T.fileTooLargeTitle,
-    description: T.fileTooLarge,
-    confirmLabel: COPY.close,
-  })
-const showUnsupported = () =>
-  feedback.dialog({
-    title: T.unsupportedTitle,
-    description: T.unsupported,
-    confirmLabel: COPY.close,
-  })
-
-const hasReason = (e: unknown, ...reasons: string[]) =>
-  isApiError(e) && e.details.some((d) => reasons.includes(d.reason ?? ''))
-
 /** MY-002: photo, name, handle and photo visibility. Same rules as AUTH-002 (shared handle check). */
 export function MyProfile() {
   const { me } = useSession()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const fileInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(me?.name ?? '')
   const [handle, setHandle] = useState(me?.handle ?? '')
   // undefined: photo unchanged, null: back to the default image, object: a newly uploaded photo.
   const [upload, setUpload] = useState<ImageUpload | null>()
+  const [photoBusy, setPhotoBusy] = useState(false)
   const [isPublic, setIsPublic] = useState(me?.profileImagePublic ?? true)
 
   const trimmed = name.trim()
@@ -77,24 +54,6 @@ export function MyProfile() {
   if (isPublic !== (me?.profileImagePublic ?? true))
     patch.profileImagePublic = isPublic
   const dirty = Object.keys(patch).length > 0
-
-  const uploading = useMutation({
-    mutationFn: uploadProfileImage,
-    onSuccess: setUpload,
-    onError: (e) => {
-      // The global handler stays silent on VALIDATION_ERROR; the file rules show a modal (1-1, 1-2).
-      if (hasReason(e, 'FILE_TOO_LARGE')) void showTooLarge()
-      else if (
-        hasReason(
-          e,
-          'UNSUPPORTED_FORMAT',
-          'INVALID_IMAGE',
-          'UNSUPPORTED_MEDIA_TYPE',
-        )
-      )
-        void showUnsupported()
-    },
-  })
 
   const save = useMutation({
     mutationFn: updateProfile,
@@ -127,16 +86,11 @@ export function MyProfile() {
         ? A.handleTaken
         : serverErrors.handle
 
-  const pick = (file: File) => {
-    if (!IMAGE_EXTENSION.test(file.name)) return void showUnsupported()
-    if (file.size > MAX_IMAGE_BYTES) return void showTooLarge()
-    uploading.mutate(file)
-  }
   // Like Onboarding: only reset on error, so a pending save cannot be re-enabled mid-flight.
   const clearSaveError = () => {
     if (save.isError) save.reset()
   }
-  const canSave = dirty && nameValid && handleOk && !uploading.isPending
+  const canSave = dirty && nameValid && handleOk && !photoBusy
 
   return (
     <form
@@ -147,44 +101,14 @@ export function MyProfile() {
         if (canSave && !save.isPending) save.mutate(patch)
       }}
     >
-      <div className="profile-photo" role="img" aria-label={T.profilePhoto}>
-        {photo ? <img src={photo} alt="" /> : <span>{trimmed.charAt(0)}</span>}
-      </div>
-      <input
-        ref={fileInput}
-        type="file"
-        accept={ACCEPT}
-        hidden
-        data-testid="photo-input"
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          e.target.value = '' // lets the same file be picked again after an error
-          if (file) pick(file)
-        }}
+      <ProfilePhotoField
+        photo={photo}
+        initial={trimmed.charAt(0)}
+        variant="buttons"
+        onUploaded={setUpload}
+        onReset={() => setUpload(null)}
+        onBusyChange={setPhotoBusy}
       />
-      <div className="start-card-actions">
-        <Button
-          type="button"
-          size="small"
-          variant="outlined"
-          color="assistive"
-          loading={uploading.isPending}
-          onClick={() => fileInput.current?.click()}
-        >
-          {photo ? T.changePhoto : T.addPhoto}
-        </Button>
-        {photo ? (
-          <Button
-            type="button"
-            size="small"
-            variant="outlined"
-            color="assistive"
-            onClick={() => setUpload(null)}
-          >
-            {T.defaultPhoto}
-          </Button>
-        ) : null}
-      </div>
       <div className="start-card-actions">
         <Typography variant="body2">{T.showPhoto}</Typography>
         <Switch

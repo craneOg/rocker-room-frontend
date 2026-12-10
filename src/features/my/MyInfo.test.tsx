@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { API_PATHS } from '../../shared/api/assumptions'
 import { COPY } from '../../shared/ui/copy'
@@ -57,6 +57,8 @@ function openMy(user = me()) {
     [`GET ${API_PATHS.me}`]: () =>
       loggedOut ? apiError('UNAUTHENTICATED', 401) : json(user),
     [`GET ${API_PATHS.memberships}`]: () => json({ items: clubs }),
+    'PUT /api/v1/me/memberships/m2/last-viewed': () =>
+      json({ membershipId: 'm2', lastViewedAt: '2026-11-02T10:00:00+09:00' }),
     [`POST ${API_PATHS.logout}`]: () => {
       loggedOut = true
       return new Response(null, { status: 204 })
@@ -74,13 +76,17 @@ describe('MY-001 MyInfo', () => {
     expect(screen.getByText('송예림')).toBeTruthy()
     expect(screen.getByText('@yerim')).toBeTruthy()
     // Current club = the last one opened (club 2), shown with its menu.
-    expect(screen.getAllByText('서울 인디').length).toBe(2)
+    // (The shell's club switcher shows the name too: look only inside the screen.)
+    const myScreen = within(
+      document.querySelector('[data-screen-id="MY-001"]') as HTMLElement,
+    )
+    expect(myScreen.getAllByText('서울 인디').length).toBe(2)
     expect(
       screen.getByRole('link', { name: T.clubInfo }).getAttribute('href'),
     ).toBe('/clubs/2/info')
     // Pending memberships are not "my clubs".
     expect(screen.queryByText('대기 중 동아리')).toBeNull()
-    expect(screen.getByText('임원')).toBeTruthy()
+    expect(myScreen.getByText('임원')).toBeTruthy()
   })
 
   it('copies the ID', async () => {
@@ -152,5 +158,10 @@ describe('MY-001 MyInfo', () => {
     fireEvent.click(screen.getAllByRole('button', { name: T.logout }).at(-1)!)
     await findScreen('AUTH-001')
     expect(callsTo(fetchMock, API_PATHS.logout)).toHaveLength(1)
+    const sent = callsTo(fetchMock, API_PATHS.logout)[0]![1]!
+    expect(new Headers(sent.headers).get('Content-Type')).toBe(
+      'application/json',
+    )
+    expect(sent.body).toBe('{}')
   })
 })

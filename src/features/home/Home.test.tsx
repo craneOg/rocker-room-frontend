@@ -178,14 +178,23 @@ describe('HOME-001 Home', () => {
           performanceName: '봄 공연',
           performanceDate: '2026-04-30',
         },
+        {
+          type: 'PERFORMANCE_FINISH_DUE',
+          performanceId: '33',
+          performanceName: '여름 공연',
+          performanceDate: '2026-07-30',
+        },
       ],
     })
     await findScreen('HOME-001')
 
-    await screen.findByText(T.clubInactive)
-    expect(screen.queryByText(T.finishDue('봄 공연'))).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: T.moreBanners(1) }))
+    // CLUB_INACTIVE is not drawn here (the app shell's strip shows it, COM-001 1)
+    await screen.findByText(T.graduated)
+    expect(screen.queryByText(T.clubInactive)).toBeNull()
     expect(screen.getByText(T.finishDue('봄 공연'))).toBeTruthy()
+    expect(screen.queryByText(T.finishDue('여름 공연'))).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: T.moreBanners(1) }))
+    expect(screen.getByText(T.finishDue('여름 공연'))).toBeTruthy()
   })
 
   it('"종료하기" goes to the performance status screen (PERF-005)', async () => {

@@ -14,17 +14,23 @@ export type Session = {
   status: 'loading' | 'anonymous' | 'authenticated' | 'error'
   me?: Me
   memberships: Membership[]
+  pendingCount: number
+  invitedCount: number
 }
 
 const SessionContext = createContext<Session>({
   status: 'loading',
   memberships: [],
+  pendingCount: 0,
+  invitedCount: 0,
 })
 
 // G-05: graduated members keep read access.
 const CLUB_ACCESS_STATUSES = ['ACTIVE', 'ON_LEAVE', 'GRADUATED']
 // ON_LEAVE has the same rights as ACTIVE; graduating removes the admin role.
 const CLUB_ADMIN_STATUSES = ['ACTIVE', 'ON_LEAVE']
+
+const NO_MEMBERSHIPS = { memberships: [], pendingCount: 0, invitedCount: 0 }
 
 export const isClubMember = (s: Session, clubId: string) =>
   s.memberships.some(
@@ -59,18 +65,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const session: Session = !signedIn
     ? unauthenticated
-      ? { status: 'anonymous', memberships: [] }
-      : { status: meQuery.isError ? 'error' : 'loading', memberships: [] }
+      ? { status: 'anonymous', ...NO_MEMBERSHIPS }
+      : {
+          status: meQuery.isError ? 'error' : 'loading',
+          ...NO_MEMBERSHIPS,
+        }
     : membershipsQuery.data
       ? {
           status: 'authenticated',
           me: meQuery.data,
-          memberships: membershipsQuery.data,
+          memberships: membershipsQuery.data.items,
+          pendingCount: membershipsQuery.data.pendingCount,
+          invitedCount: membershipsQuery.data.invitedCount,
         }
       : {
           status: membershipsQuery.isError ? 'error' : 'loading',
           me: meQuery.data,
-          memberships: [],
+          ...NO_MEMBERSHIPS,
         }
 
   return <SessionContext value={session}>{children}</SessionContext>

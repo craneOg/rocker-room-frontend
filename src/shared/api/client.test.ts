@@ -125,6 +125,9 @@ describe('401 handling', () => {
     expect(
       headersOf(callsTo(API_PATHS.tokenRenewal)[0]!).has('X-Requested-With'),
     ).toBe(true)
+    const renewal = callsTo(API_PATHS.tokenRenewal)[0]!
+    expect(headersOf(renewal).get('Content-Type')).toBe('application/json')
+    expect(renewal[1]?.body).toBe('{}')
     expect(onSessionExpired).not.toHaveBeenCalled()
   })
 

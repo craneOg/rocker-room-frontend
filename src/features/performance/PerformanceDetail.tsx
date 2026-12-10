@@ -1,7 +1,7 @@
 import { Button, Typography } from '@montage-ui/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { isClubAdmin, useSession } from '../../shared/auth/session'
 import {
   formatKstDay,
@@ -10,11 +10,14 @@ import {
 } from '../../shared/lib/time'
 import { Badge } from '../../shared/ui/Badge'
 import type { BadgeValue } from '../../shared/ui/badges'
+import { COPY } from '../../shared/ui/copy'
 import { feedback } from '../../shared/ui/feedbackBus'
 import { ErrorState, ListSkeleton } from '../../shared/ui/StateViews'
 import { getMember } from '../club/api'
 import { ActionModal } from '../club/ManageBits'
 import { getPerformance, performanceKey } from './api'
+import { ReadinessCheck } from './OverviewAdmin'
+import { updatePolicy, type PolicyPatch } from './policyApi'
 import { RecommendedFlow } from './RecommendedFlow'
 import type { FeatureState, PerformanceDetail as Detail } from './types'
 import {
@@ -49,6 +52,8 @@ function featureBadge(
 
 type FeatureRow = {
   key: string
+  /** The `*State` field API-042 changes for this row. */
+  field: keyof PolicyPatch
   name: string
   state: FeatureState
   deadline: string | null
@@ -67,6 +72,7 @@ function featureRows(
   const rows: FeatureRow[] = [
     {
       key: 'application',
+      field: 'applicationState',
       name: T.featureName.application,
       state: p.applicationState,
       deadline: p.applicationDeadline,
@@ -76,6 +82,7 @@ function featureRows(
     },
     {
       key: 'team',
+      field: 'teamApplicationState',
       name: T.featureName.team,
       state: p.teamApplicationState,
       deadline: p.teamApplicationDeadline,
@@ -84,6 +91,7 @@ function featureRows(
     },
     {
       key: 'candidate',
+      field: 'candidateState',
       name: T.featureName.candidate,
       state: p.candidateState,
       deadline: p.candidateDeadline,
@@ -94,6 +102,7 @@ function featureRows(
     },
     {
       key: 'playability',
+      field: 'playabilityState',
       name: T.featureName.playability,
       state: p.playabilityState,
       deadline: p.playabilityDeadline,
@@ -105,6 +114,7 @@ function featureRows(
     },
     {
       key: 'vote',
+      field: 'voteState',
       name: T.featureName.vote,
       state: p.voteState,
       deadline: p.voteDeadline,
@@ -113,6 +123,7 @@ function featureRows(
     },
     {
       key: 'availability',
+      field: 'availabilityState',
       name: T.featureName.availability,
       state: p.availabilityState,
       deadline: p.availabilityDeadline,
@@ -298,7 +309,18 @@ export function PerformanceDetail() {
   const admin = isClubAdmin(session, clubId)
   const base = `/clubs/${clubId}/performances/${performanceId}`
   const key = performanceKey(clubId, performanceId)
+  const navigate = useNavigate()
+  const qc = useQueryClient()
   const [sheet, setSheet] = useState<'apply' | 'withdraw' | null>(null)
+  // PERF-003 5: the quick open / close button changes only that feature's state (API-042).
+  const quick = useMutation({
+    mutationFn: ({ patch, version }: { patch: PolicyPatch; version: string }) =>
+      updatePolicy(clubId, performanceId, version, patch),
+    onSuccess: async () => {
+      await invalidatePerformance(qc, clubId, performanceId)
+      feedback.toast(COPY.saved, 'positive')
+    },
+  })
 
   const detail = useQuery({
     queryKey: [...key, 'detail'],
@@ -348,6 +370,23 @@ export function PerformanceDetail() {
     applicationOpen && !graduated && self.data?.memberType === 'REGULAR'
   const typeKnown = graduated || self.isSuccess || self.isError
   const rows = featureRows(detail.data, mine, base, canApply)
+  // D-13: no quick buttons once locked; G-08: none while the club is inactive (as PERF-001).
+  const inactive = session.memberships.some(
+    (m) => m.clubId === clubId && m.club.status === 'INACTIVE',
+  )
+  const canQuick =
+    admin && !inactive && (p.status === 'DRAFT' || p.status === 'ACTIVE')
+  const toggleRow = (r: FeatureRow) => {
+    const next = r.state === 'OPEN' ? 'CLOSED' : 'OPEN'
+    // F-04: opening availability needs a practice season; set it in PERF-004 first.
+    if (
+      r.key === 'availability' &&
+      next === 'OPEN' &&
+      (policy.practiceSeasonStart === null || policy.practiceSeasonEnd === null)
+    )
+      return void navigate(`${base}/policy`)
+    quick.mutate({ patch: { [r.field]: next }, version: p.version })
+  }
   const banner = T.banner[p.status]?.(admin)
   const tabs: [string, string, boolean][] = [
     ['', T.tabs.overview, true],
@@ -444,7 +483,7 @@ export function PerformanceDetail() {
                 </>
               )
               return (
-                <li key={r.key}>
+                <li key={r.key} className="perf-feature-row">
                   {r.to === '#apply' ? (
                     <button
                       type="button"
@@ -460,6 +499,17 @@ export function PerformanceDetail() {
                   ) : (
                     <div className="perf-feature">{inner}</div>
                   )}
+                  {canQuick ? (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="assistive"
+                      disabled={quick.isPending}
+                      onClick={() => toggleRow(r)}
+                    >
+                      {r.state === 'OPEN' ? T.close : T.open}
+                    </Button>
+                  ) : null}
                 </li>
               )
             })}
@@ -491,6 +541,14 @@ export function PerformanceDetail() {
             </span>
           </div>
         </section>
+      ) : null}
+
+      {admin && p.status === 'ACTIVE' ? (
+        <ReadinessCheck
+          clubId={clubId}
+          performanceId={performanceId}
+          base={base}
+        />
       ) : null}
 
       {admin ? <RecommendedFlow detail={detail.data} base={base} /> : null}

@@ -96,7 +96,7 @@ async function readJson(res: Response): Promise<unknown> {
 
 /** Single-flight: concurrent 401s share one renewal request. */
 function renewToken(): Promise<RenewalResult> {
-  renewal ??= send(API_PATHS.tokenRenewal, { method: 'POST' })
+  renewal ??= send(API_PATHS.tokenRenewal, { method: 'POST', body: {} })
     .then(async (res) => {
       if (res.ok) {
         renewalGeneration++

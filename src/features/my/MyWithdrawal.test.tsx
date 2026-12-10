@@ -206,6 +206,29 @@ describe('MY-004 MyWithdrawal', () => {
     expect(screen.getByText(/2027\.02\.17까지/)).toBeTruthy()
   })
 
+  it.each(['REJECTED', 'WITHDRAWN'])(
+    'sends the picked successor of a %s team',
+    async (teamStatus) => {
+      const fetchMock = open([
+        club({ teamLeaderTransfers: [team({ teamStatus })] }),
+      ])
+      await toStep2()
+      fireEvent.change(
+        await screen.findByLabelText(T.teamLeaderPick('Crane Team')),
+        {
+          target: { value: 'm5' },
+        },
+      )
+      click(T.next)
+      fireEvent.change(phraseBox(), { target: { value: T.typePhrase } })
+      click(T.doWithdraw)
+      await screen.findByText(T.doneTitle)
+      expect(submitBody(fetchMock).teamLeaderSuccessors).toEqual([
+        { teamId: 't1', membershipId: 'm5' },
+      ])
+    },
+  )
+
   it('sends the defaults when nothing was changed', async () => {
     const fetchMock = open()
     await toStep3()

@@ -2,7 +2,7 @@
 // Revise this file once the API revision (2.1) is confirmed.
 
 export const API_PATHS = {
-  tokenRenewal: '/api/v1/auth/token-renewals',
+  tokenRenewal: '/api/v1/auth/refresh',
   kakaoAuthorize: '/api/v1/auth/kakao/authorize',
   exchange: '/api/v1/auth/exchange',
   me: '/api/v1/me',
@@ -12,10 +12,10 @@ export const API_PATHS = {
   // Not in the API table (AUTH-14, path unknown).
   logout: '/api/v1/auth/logout',
   handleAvailability: '/api/v1/users/handle-availability',
-  // AUTH-004: Recovery choice (paths unknown, runbook 임시 가정).
-  recoveryInfo: '/api/v1/auth/recovery-info',
-  restore: '/api/v1/auth/restore',
-  startNew: '/api/v1/auth/start-new',
+  // AUTH-004: Recovery choice (API-131~133, confirmed in the API spec).
+  recoveryInfo: '/api/v1/auth/restoration',
+  restore: '/api/v1/auth/restoration/restore',
+  startNew: '/api/v1/auth/restoration/start-new',
 } as const
 
 // API-026/027 accept/decline an invite; API-028 cancels a join request (confirmed in the API

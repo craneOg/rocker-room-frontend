@@ -42,10 +42,10 @@ const clubOf = (id: string, name: string): Membership['club'] => ({
 type Outcome = 'ok' | 'cancelled' | 'forbidden' | 'restore'
 
 type RecoveryMock = {
-  withdrawnAt: string
-  expiresAt: string
-  name: string
+  displayName: string
   profileImageUrl: string | null
+  withdrawnAt: string
+  restorableUntil: string
 }
 
 const DAY = 86_400_000
@@ -184,10 +184,10 @@ const initialState = () => ({
   ] as { id: string; [k: string]: unknown }[],
   outcome: 'ok' as Outcome,
   recovery: {
-    withdrawnAt: ago(30),
-    expiresAt: inDays(60),
-    name: '송예림',
+    displayName: '송예림',
     profileImageUrl: null,
+    withdrawnAt: ago(30),
+    restorableUntil: inDays(60),
   } as RecoveryMock | null,
 })
 
@@ -449,7 +449,7 @@ export function createMockApi() {
       )
     }
 
-    if (method === 'POST' && path === '/api/v1/auth/token-renewals')
+    if (method === 'POST' && path === '/api/v1/auth/refresh')
       return signedIn ? send(res, 204) : fail(res, 401, 'UNAUTHENTICATED')
 
     if (method === 'POST' && path === '/api/v1/auth/logout')
@@ -464,9 +464,9 @@ export function createMockApi() {
       hasCookie(req, COOKIE_RESTORE) === false
     ) {
       if (
-        (path === '/api/v1/auth/recovery-info' && method === 'GET') ||
-        ((path === '/api/v1/auth/restore' ||
-          path === '/api/v1/auth/start-new') &&
+        (path === '/api/v1/auth/restoration' && method === 'GET') ||
+        ((path === '/api/v1/auth/restoration/restore' ||
+          path === '/api/v1/auth/restoration/start-new') &&
           method === 'POST')
       )
         return send(res, 401, {
@@ -479,33 +479,34 @@ export function createMockApi() {
           },
         })
     }
-    if (path === '/api/v1/auth/recovery-info' && method === 'GET') {
+    if (path === '/api/v1/auth/restoration' && method === 'GET') {
       if (!state.recovery) return notRestorable(res)
       return ok(res, state.recovery)
     }
     if (
-      (path === '/api/v1/auth/restore' || path === '/api/v1/auth/start-new') &&
+      (path === '/api/v1/auth/restoration/restore' ||
+        path === '/api/v1/auth/restoration/start-new') &&
       method === 'POST'
     ) {
-      const restoring = path === '/api/v1/auth/restore'
+      const restoring = path === '/api/v1/auth/restoration/restore'
       const consume = [
         setCookie(COOKIE_RESTORE, false),
         setCookie(COOKIE_SESSION, true),
       ]
       if (
         !state.recovery ||
-        (restoring && Date.parse(state.recovery.expiresAt) <= Date.now())
+        (restoring && Date.parse(state.recovery.restorableUntil) <= Date.now())
       )
         return notRestorable(res, {
           'Set-Cookie': setCookie(COOKIE_RESTORE, false),
         })
-      state.user.name = restoring ? state.recovery.name : '새사용자'
+      state.user.name = restoring ? state.recovery.displayName : '새사용자'
       state.user.onboardingRequired = true
       state.recovery = null
       return send(
         res,
         200,
-        { data: { success: true } },
+        { data: { loginResult: restoring ? 'EXISTING_USER' : 'NEW_USER' } },
         { 'Set-Cookie': consume },
       )
     }

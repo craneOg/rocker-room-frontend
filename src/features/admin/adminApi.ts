@@ -143,18 +143,23 @@ export const reactivateClub = (
   })
 
 // API-121 emergency replacement (Super Admin; merged in the backend, craneOg/rocker-room-backend#53).
-// It only runs while no officer is ACTIVE (unless the optional `overrideActiveAdmin` is sent, which
-// this client does not use): the successor (same club, ACTIVE, REGULAR, not an officer) gets the
+// Without `overrideActiveAdmin` it only runs while no officer is ACTIVE; with it (sent when exactly one
+// officer is ACTIVE) the check is skipped and that officer is released too: the successor (same club, ACTIVE, REGULAR, not an officer) gets the
 // officer role and every previous officer is released. `reason` is 1..500 chars and not blank.
 // 422 RULE_VIOLATION `details[0].reason`: OTHER_ACTIVE_ADMIN_EXISTS (checked first), SUCCESSOR_NOT_ELIGIBLE.
 export const replaceClubAdmin = (
   clubId: string,
   reason: string,
   newAdminMembershipId: string,
+  overrideActiveAdmin = false,
 ) =>
   api.post<{ admins: unknown[] }>(
     `/api/v1/admin/clubs/${clubId}/replace-admin`,
-    { newAdminMembershipId, reason },
+    {
+      newAdminMembershipId,
+      reason,
+      overrideActiveAdmin: overrideActiveAdmin || undefined,
+    },
   )
 
 export type AdminUser = {

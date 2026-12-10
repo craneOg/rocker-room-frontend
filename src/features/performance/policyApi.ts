@@ -140,6 +140,17 @@ export type ChecklistItem = {
   targetId?: string
 }
 
+/** Where a checklist row leads ("해결하러 가기"); mirrors the home checklist. */
+export const resolvePath = (checkId: string) =>
+  ({
+    'L-01': 'setlist',
+    'L-02': 'songs',
+    'L-03': 'songs',
+    'L-04': 'teams/review',
+    'L-05': 'members',
+    'L-06': 'auditions',
+  })[checkId]
+
 export const warningsKey = (clubId: string, performanceId: string) =>
   [...performanceKey(clubId, performanceId), 'warnings'] as const
 
