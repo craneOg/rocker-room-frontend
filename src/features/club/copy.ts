@@ -5,6 +5,11 @@ export const CLUB_COPY = {
   codePlaceholder: '코드를 입력해 주세요',
   codeConfirm: '확인',
   codeInvalid: '코드가 올바르지 않아요. 임원에게 최신 코드를 확인해 주세요.',
+  inviteFrom: (club: string) => `${club}에서 초대했어요`,
+  inviteHint: '카카오로 시작하면 가입 신청 화면으로 바로 이어져요',
+  inviteGone: '초대 링크가 만료됐어요. 임원에게 새 링크를 받아 주세요.',
+  // AUTH-001 0, API-127 429 RATE_LIMITED (confirmed 2026-12-10).
+  inviteLimited: '요청이 많아 잠시 후 다시 시도해 주세요',
   apply: '가입 신청',
   applyGone:
     '가입 신청할 수 없어요. 코드나 동아리 상태가 바뀌었는지 확인해 주세요.',

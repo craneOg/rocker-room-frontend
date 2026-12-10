@@ -44,6 +44,40 @@ export const resolveJoinCode = async (joinCode: string) => {
   }
 }
 
+/** API-127 response: no id or member info before login (C-17). */
+export type InvitePreview = {
+  name: string
+  clubType: string
+  description: string | null
+  profileImageUrl: string | null
+  themeColor: string | null
+}
+
+/**
+ * API-127, not logged in: every failure is 404 (invalid code or inactive club) and a flood is
+ * 429 RULE_VIOLATION with reason RATE_LIMITED. Both are answers here, so they come back as
+ * values. Sent through the shared client, but a 401 must not start token renewal.
+ */
+export const previewInvitation = async (
+  code: string,
+): Promise<InvitePreview | 'gone' | 'limited'> => {
+  try {
+    return await api.post<InvitePreview>(
+      '/api/v1/invitations/preview',
+      { code },
+      { skipRenewal: true },
+    )
+  } catch (e) {
+    if (isApiError(e, 'NOT_FOUND')) return 'gone'
+    if (
+      isApiError(e, 'RULE_VIOLATION') &&
+      e.details.some((d) => d.reason === 'RATE_LIMITED')
+    )
+      return 'limited'
+    throw e
+  }
+}
+
 export const searchClubs = (q: string, page: number, signal?: AbortSignal) =>
   api.get<ClubSearchPage>('/api/v1/clubs/search', {
     query: { q, page, size: SEARCH_PAGE_SIZE, sort: 'name,asc' },

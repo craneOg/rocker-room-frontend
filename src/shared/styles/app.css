@@ -408,6 +408,31 @@ body {
   font-weight: 700;
 }
 
+.invite-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+
+.invite-banner-photo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--semantic-background-neutral-secondary);
+  font-weight: 700;
+}
+
+.invite-banner-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .profile-photo img {
   width: 100%;
   height: 100%;
