@@ -66,7 +66,7 @@ export function AdminClubDetail() {
   })
   const replace = useMutation({
     mutationFn: ({ reason, id }: { reason: string; id: string }) =>
-      replaceClubAdmin(clubId, reason, id),
+      replaceClubAdmin(clubId, reason, id, activeAdmins === 1),
     onSuccess: () => done('replace', T.replaced),
   })
   const logout = useMutation({
@@ -82,8 +82,8 @@ export function AdminClubDetail() {
   const active = d?.club.status === 'ACTIVE'
   const activeAdmins =
     d?.admins.filter((a) => a.status === 'ACTIVE').length ?? 0
-  // API-121 runs only while no officer is active (else 422 OTHER_ACTIVE_ADMIN_EXISTS).
-  const canReplace = activeAdmins === 0
+  // API-121: with one active officer, overrideActiveAdmin releases that officer too; 2+ is blocked (UI-27).
+  const canReplace = activeAdmins <= 1
 
   return (
     <div data-screen-id="SADM-003" className="admin-body">

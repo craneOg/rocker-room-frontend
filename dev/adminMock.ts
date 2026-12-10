@@ -264,8 +264,11 @@ export async function handleAdmin(ctx: MockCtx): Promise<boolean> {
         send(res, { id: target.id, status: target.status })
       }
     } else {
-      // API-121 (backend contract): only while no officer is ACTIVE; the successor becomes the only officer.
-      if (admins(target).some((a) => a.status === 'ACTIVE')) {
+      // API-121 (backend contract): blocked while an officer is ACTIVE unless overrideActiveAdmin; the successor becomes the only officer.
+      if (
+        !body.overrideActiveAdmin &&
+        admins(target).some((a) => a.status === 'ACTIVE')
+      ) {
         fail(422, 'RULE_VIOLATION', {
           details: [{ reason: 'OTHER_ACTIVE_ADMIN_EXISTS' }],
         })
