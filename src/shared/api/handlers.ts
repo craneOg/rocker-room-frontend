@@ -44,6 +44,10 @@ export async function handleApiError(
       await queryClient?.invalidateQueries()
       return
     case 'RULE_VIOLATION':
+      if (error.details.some((d) => d.reason === 'RATE_LIMITED')) {
+        feedback.toast(COPY.rateLimited, 'negative')
+        return
+      }
       await feedback.dialog({
         title: COPY.ruleViolationTitle,
         description: error.message,

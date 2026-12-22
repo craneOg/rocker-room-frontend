@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { API_PATHS } from '../../shared/api/assumptions'
+import { COPY } from '../../shared/ui/copy'
 import {
   callsTo,
   findScreen,
@@ -179,6 +180,28 @@ describe('CLUB-001 ClubCreate', () => {
     fireEvent.change(input, { target: { files: [png('a.gif')] } })
     await screen.findByText(`* ${T.fileUnsupported}`)
     expect(callsTo(fetchMock, API_PATHS.profileImage)).toHaveLength(0)
+  })
+
+  it('does not blame the file when the upload is rate limited', async () => {
+    openCreate({
+      [`POST ${API_PATHS.profileImage}`]: () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 'RULE_VIOLATION',
+              message: 'x',
+              details: [{ field: 'request', reason: 'RATE_LIMITED' }],
+            },
+          }),
+          { status: 429 },
+        ),
+    })
+    await findScreen('CLUB-001')
+    fireEvent.change(screen.getByTestId('photo-input'), {
+      target: { files: [png()] },
+    })
+    await screen.findByText(COPY.rateLimited)
+    expect(screen.queryByText(`* ${T.fileUnsupported}`)).toBeNull()
   })
 
   it('shows a name taken at creation time next to the input', async () => {

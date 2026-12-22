@@ -55,6 +55,16 @@ describe('handleApiError', () => {
     )
   })
 
+  it('asks to retry later on RATE_LIMITED instead of the rule-violation dialog', async () => {
+    await handleApiError(
+      err('RULE_VIOLATION', 429, {
+        details: [{ field: 'request', reason: 'RATE_LIMITED' }],
+      }),
+    )
+    expect(toast).toHaveBeenCalledWith(COPY.rateLimited, 'negative')
+    expect(dialog).not.toHaveBeenCalled()
+  })
+
   it('toasts "임원만 할 수 있어요" on FORBIDDEN', async () => {
     await handleApiError(err('FORBIDDEN', 403))
     expect(toast).toHaveBeenCalledWith(COPY.officerOnly, 'negative')
