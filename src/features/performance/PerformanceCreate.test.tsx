@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { API_PATHS } from '../../shared/api/assumptions'
 import {
@@ -94,6 +94,24 @@ describe('PERF-002 PerformanceCreate', () => {
     await waitFor(() =>
       expect(nextButton().hasAttribute('disabled')).toBe(false),
     )
+  })
+
+  const stepLabels = () =>
+    within(screen.getByRole('list', { name: T.createTitle }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent)
+
+  it('numbers the steps in the order they are shown', async () => {
+    open('BAND')
+    await fillBasic()
+    expect(stepLabels()).toEqual(['1 기본 정보', '2 진행 방식', '3 확인'])
+    fireEvent.click(await screen.findByText(T.presetNames.CUSTOM))
+    expect(stepLabels()).toEqual([
+      '1 기본 정보',
+      '2 진행 방식',
+      '3 직접 설정',
+      '4 확인',
+    ])
   })
 
   it('offers the single-band card first and selected for a band club only', async () => {

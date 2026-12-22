@@ -29,11 +29,11 @@ import {
 import './form.css'
 
 type Step = 'basic' | 'preset' | 'custom' | 'confirm'
-const STEP_NUMBER: Record<Step, number> = {
-  basic: 1,
-  preset: 2,
-  custom: 3,
-  confirm: 4,
+const STEP_LABEL: Record<Step, number> = {
+  basic: 0,
+  preset: 1,
+  custom: 2,
+  confirm: 3,
 }
 
 /** PERF-002: basic info -> preset -> (custom questions) -> confirm. Officers only. */
@@ -148,9 +148,9 @@ export function PerformanceCreate() {
       }}
     >
       <ol className="perf-steps" aria-label={T.createTitle}>
-        {shownSteps.map((id) => (
+        {shownSteps.map((id, i) => (
           <li key={id} aria-current={id === step ? 'step' : undefined}>
-            {`${STEP_NUMBER[id]} ${T.steps[STEP_NUMBER[id] - 1]}`}
+            {`${i + 1} ${T.steps[STEP_LABEL[id]]}`}
           </li>
         ))}
       </ol>
