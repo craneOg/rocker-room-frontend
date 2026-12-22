@@ -125,7 +125,7 @@ export const routes: RouteObject[] = [
               },
               {
                 path: '/me/withdrawal',
-                handle: { title: 'MY-004', sub: true },
+                handle: { title: '서비스 탈퇴', sub: true },
                 lazy: async () => {
                   const { MyWithdrawal } =
                     await import('../features/my/MyWithdrawal')
@@ -151,7 +151,7 @@ export const routes: RouteObject[] = [
               },
               {
                 path: '/me/profile',
-                handle: { title: 'MY-002', sub: true },
+                handle: { title: '프로필 수정', sub: true },
                 lazy: async () => {
                   const { MyProfile } = await import('../features/my/MyProfile')
                   return { Component: MyProfile }
