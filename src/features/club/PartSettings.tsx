@@ -185,7 +185,7 @@ export function PartSettings() {
           <article
             key={part.id}
             aria-label={part.name}
-            className="start-card"
+            className="start-card part-card"
             onDragOver={(e) => e.preventDefault()}
             onDrop={() => {
               if (dragIndex !== undefined) move(dragIndex, i)
@@ -352,7 +352,7 @@ export function PartSettings() {
             <article
               key={part.id}
               aria-label={part.name}
-              className="start-card"
+              className="start-card part-card"
             >
               <div className="start-card-text">
                 <Typography variant="body1" weight="bold">
