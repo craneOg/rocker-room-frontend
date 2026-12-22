@@ -20,6 +20,7 @@ afterEach(() => {
   fetchMock.mockReset()
   onSessionExpired.mockReset()
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
 const callsTo = (path: string) =>
@@ -230,5 +231,61 @@ describe('401 handling', () => {
     // Still only 1 renewal total (the generation guards against a second one).
     expect(callsTo(API_PATHS.tokenRenewal)).toHaveLength(1)
     expect(renewed).toBe(1)
+  })
+})
+
+describe('token renewal across tabs', () => {
+  // Each import after a module reset has its own state, like a separate tab.
+  const openTab = async () => {
+    vi.resetModules()
+    const tab = await import('./client')
+    tab.configureClient({ onSessionExpired })
+    tab.setSignedIn(true)
+    return tab.api
+  }
+  // Exclusive lock: callbacks of the same name run one after another.
+  const stubLocks = () => {
+    let last: Promise<unknown> = Promise.resolve()
+    vi.stubGlobal('navigator', {
+      locks: {
+        request: (_name: string, run: () => Promise<unknown>) =>
+          (last = last.then(run, run)),
+      },
+    })
+  }
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+  it('renews once when two tabs get a 401 at the same time', async () => {
+    stubLocks()
+    let renewals = 0
+    fetchMock.mockImplementation(async (url) => {
+      const before = renewals
+      await tick()
+      if (isRenewal(url)) {
+        renewals++
+        return json(200, { data: null })
+      }
+      return before > 0 ? json(200, { data: 'ok' }) : unauthenticated()
+    })
+    const [a, b] = [await openTab(), await openTab()]
+    expect(await Promise.all([a.get('/a'), b.get('/b')])).toEqual(['ok', 'ok'])
+    expect(renewals).toBe(1)
+    expect(onSessionExpired).not.toHaveBeenCalled()
+  })
+
+  it('renews again for a 401 to a request sent after the last renewal', async () => {
+    stubLocks()
+    localStorage.setItem('tokenRenewedAt', String(Date.now() - 1))
+    let renewed = false
+    fetchMock.mockImplementation(async (url) => {
+      if (isRenewal(url)) {
+        renewed = true
+        return json(200, { data: null })
+      }
+      return renewed ? json(200, { data: 'ok' }) : unauthenticated()
+    })
+    const tab = await openTab()
+    expect(await tab.get('/a')).toBe('ok')
+    expect(callsTo(API_PATHS.tokenRenewal)).toHaveLength(1)
   })
 })
