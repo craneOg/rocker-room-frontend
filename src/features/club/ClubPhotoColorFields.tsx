@@ -37,7 +37,9 @@ export function ClubPhotoField({
     mutationFn: uploadClubImage,
     onError: (e) => {
       // The global handler stays silent on VALIDATION_ERROR; the file rules show as helper text.
-      const reasons = isApiError(e) ? e.details.map((d) => d.reason) : []
+      const reasons = isApiError(e, 'VALIDATION_ERROR')
+        ? e.details.map((d) => d.reason)
+        : []
       if (reasons.includes('FILE_TOO_LARGE')) setError(T.fileTooLarge)
       else if (reasons.length > 0) setError(T.fileUnsupported)
     },

@@ -29,6 +29,8 @@ export const COPY = {
   // Not in the design doc (assumed): generic failures.
   unknownError: '잠시 후 다시 시도해 주세요',
   networkError: '네트워크 연결을 확인해 주세요',
+  // 429 RATE_LIMITED (API-129); same sentence as API-127.
+  rateLimited: '요청이 많아 잠시 후 다시 시도해 주세요',
   serviceName: 'rockerroom',
   retry: '다시 시도',
   themeLabel: '화면 모드',

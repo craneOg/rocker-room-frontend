@@ -248,6 +248,27 @@ describe('HOME-001 Home', () => {
 describe('HOME-001 0-1 succession notices', () => {
   const confirmPath = (id: string) => `${NOTICES}/${id}/confirm`
 
+  const listCalls = (fetchMock: ReturnType<typeof stubApi>) =>
+    callsTo(fetchMock, NOTICES).filter(([url]) => String(url).endsWith(NOTICES))
+
+  it('fetches the list once when there is nothing to show', async () => {
+    const { fetchMock } = openHome(empty, [notice({ clubId: '99' })])
+    await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(1))
+    // Give a refetch the chance to happen.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(listCalls(fetchMock)).toHaveLength(1)
+  })
+
+  it('refreshes the list after a notice is confirmed', async () => {
+    const { fetchMock } = openHome(empty, [notice({})], {
+      [`POST ${confirmPath('n1')}`]: () => json({ id: 'n1' }),
+    })
+    fireEvent.click(
+      await screen.findByRole('button', { name: T.noticeConfirm }),
+    )
+    await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(2))
+  })
+
   it('admin notice: confirms on "확인" and stays on the home', async () => {
     const { fetchMock, router } = openHome(empty, [notice({})], {
       [`POST ${confirmPath('n1')}`]: () => json({ id: 'n1' }),

@@ -482,6 +482,22 @@ body {
   gap: var(--spacing-8);
 }
 
+/* Part cards carry four buttons: wrap instead of spilling out on a phone. */
+.part-card {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.part-card .start-card-actions {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* Only the button row wraps; the drag handle stays beside the name. */
+.part-card .start-card-actions:last-child {
+  flex-wrap: wrap;
+}
+
 .start-card-rejected {
   border-color: var(--semantic-line-negative-primary);
 }

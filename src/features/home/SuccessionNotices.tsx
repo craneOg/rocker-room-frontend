@@ -25,6 +25,8 @@ export function SuccessionNotices({ clubId }: { clubId: string }) {
     const todo = (data ?? []).filter(
       (n) => n.clubId === clubId && !shown.current.has(n.id),
     )
+    // Nothing new to show: the list did not change, so do not fetch it again.
+    if (todo.length === 0) return
     todo.forEach((n) => shown.current.add(n.id))
     void (async () => {
       for (const n of todo) {
