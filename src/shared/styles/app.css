@@ -194,6 +194,11 @@ body {
   min-height: 40dvh;
 }
 
+/* Full height before the login screen replaces it, so nothing below shifts. */
+.shell-bare .page-loading {
+  min-height: 100dvh;
+}
+
 /* ---- Badge emphasis (status is never color-only) ---- */
 
 .badge-strike {
