@@ -65,7 +65,7 @@ export function LoginScreen({ banner }: { banner?: ReactNode }) {
           <StartButton />
           <Typography
             variant="caption1"
-            color="semantic.foreground.neutral.tertiary"
+            color="semantic.foreground.neutral.secondary"
           >
             {T.startNote}
           </Typography>
@@ -116,6 +116,7 @@ export function LoginScreen({ banner }: { banner?: ReactNode }) {
 
       <footer className="landing-footer">
         <TextButton
+          className="landing-account"
           color="assistive"
           size="small"
           onClick={() => setSheetOpen(true)}
@@ -125,7 +126,7 @@ export function LoginScreen({ banner }: { banner?: ReactNode }) {
         {/* Terms links have no target yet: plain text. */}
         <Typography
           variant="caption1"
-          color="semantic.foreground.neutral.tertiary"
+          color="semantic.foreground.neutral.secondary"
         >
           {T.terms}
         </Typography>

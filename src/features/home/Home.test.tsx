@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { API_PATHS } from '../../shared/api/assumptions'
 import { COPY } from '../../shared/ui/copy'
@@ -257,6 +257,38 @@ describe('HOME-001 0-1 succession notices', () => {
     // Give a refetch the chance to happen.
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(listCalls(fetchMock)).toHaveLength(1)
+  })
+
+  it('reads the list again when the club changes', async () => {
+    const second = { ...membership, membershipId: 'm11', clubId: '11' }
+    const { fetchMock, router } = openHome(empty, [notice({ clubId: '99' })], {
+      [`GET ${API_PATHS.memberships}`]: () =>
+        json({ items: [membership, second] }),
+      'GET /api/v1/clubs/11/home': () => json(empty),
+    })
+    await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(1))
+    await act(() => router.navigate('/clubs/11'))
+    await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(2))
+  })
+
+  it('does not bring back an old copy of the list after leaving the home', async () => {
+    let items = [notice({})]
+    const { fetchMock, router } = openHome(empty, [], {
+      [`GET ${NOTICES}`]: () => json({ items }),
+      [`POST ${confirmPath('n1')}`]: () => apiError('INTERNAL_ERROR', 500),
+    })
+    fireEvent.click(
+      await screen.findByRole('button', { name: T.noticeConfirm }),
+    )
+    await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    await act(() => router.navigate('/clubs/10/members'))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    items = [] // confirmed on another device
+    await act(() => router.navigate('/clubs/10'))
+    await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(3))
+    expect(screen.queryByText(T.adminNoticeTitle)).toBeNull()
   })
 
   it('refreshes the list after a notice is confirmed', async () => {

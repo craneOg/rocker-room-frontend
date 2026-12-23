@@ -131,7 +131,7 @@ body {
 .attribution {
   margin-top: var(--spacing-32);
   padding-top: var(--spacing-16);
-  color: var(--semantic-foreground-neutral-tertiary);
+  color: var(--semantic-foreground-neutral-secondary);
   font-size: 12px;
   text-align: center;
 }
@@ -194,6 +194,11 @@ body {
   min-height: 40dvh;
 }
 
+/* Full height before the login screen replaces it, so nothing below shifts. */
+.shell-bare .page-loading {
+  min-height: 100dvh;
+}
+
 /* ---- Badge emphasis (status is never color-only) ---- */
 
 .badge-strike {
@@ -252,7 +257,7 @@ body {
   aspect-ratio: 2 / 1;
   border-radius: var(--radius-12);
   background: var(--semantic-background-neutral-secondary);
-  color: var(--semantic-foreground-neutral-tertiary);
+  color: var(--semantic-foreground-neutral-secondary);
   font-size: 12px;
 }
 
@@ -328,6 +333,11 @@ body {
   align-items: center;
   gap: var(--spacing-8);
   text-align: center;
+}
+
+/* The assistive TextButton color is below 4.5:1 on the page background. */
+.landing-footer .landing-account {
+  color: var(--semantic-foreground-neutral-secondary);
 }
 
 @media (min-width: 768px) {
