@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
-  formatDDay,
   formatKstDay,
   formatKstShort,
   formatKstTime,
@@ -23,6 +22,7 @@ import {
 import { AdminHome } from './AdminHome'
 import { HOME_COPY as T } from './copy'
 import { SuccessionNotices } from './SuccessionNotices'
+import { performanceDate } from '../performance/viewBits'
 
 const MAX_BANNERS = 3
 
@@ -189,7 +189,6 @@ function MyPerformances({
   base: string
 }) {
   const navigate = useNavigate()
-  const [now] = useState(Date.now)
   return (
     <section className="start-section">
       <Typography variant="body1" weight="bold" as="h2">
@@ -227,7 +226,7 @@ function MyPerformances({
                   variant="caption1"
                   color="semantic.foreground.neutral.secondary"
                 >
-                  {`${p.performanceDate.replaceAll('-', '.')} ${formatDDay(p.performanceDate, now)}`}
+                  {performanceDate({ performDate: p.performanceDate })}
                 </Typography>
                 <Typography
                   variant="caption1"

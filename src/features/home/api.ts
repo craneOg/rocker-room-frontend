@@ -48,8 +48,8 @@ export type HomePerformance = {
   name: string
   /** ACTIVE / LOCKED */
   status: string
-  /** "YYYY-MM-DD" */
-  performanceDate: string
+  /** "YYYY-MM-DD", null while the date is not decided. */
+  performanceDate: string | null
   /** APPLIED / APPROVED */
   myStatus: string
   teamNames: string[]
