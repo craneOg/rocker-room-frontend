@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { API_PATHS } from '../../shared/api/assumptions'
 import { COPY } from '../../shared/ui/copy'
+import { VIEW_COPY } from '../performance/viewCopy'
 import {
   apiError,
   callsTo,
@@ -132,6 +133,19 @@ describe('HOME-001 Home', () => {
     await screen.findByText(T.todosEmpty)
     expect(screen.getByText(T.upcomingEmpty)).toBeTruthy()
     expect(screen.getByText(T.myPerformancesEmpty)).toBeTruthy()
+  })
+
+  it('shows 날짜 미정 for an undated performance (#141)', async () => {
+    openHome({
+      ...full,
+      myPerformances: full.myPerformances.map((p) => ({
+        ...p,
+        performanceDate: null,
+      })),
+    })
+    await findScreen('HOME-001')
+
+    expect(await screen.findByText(VIEW_COPY.dateUndecided)).toBeTruthy()
   })
 
   it('lists todos, the next schedule and my performances', async () => {
