@@ -54,16 +54,27 @@ export function EmptyState({
   )
 }
 
-/** A failed read: message plus retry (wording not fixed in COM-003; assumed). */
-export function ErrorState({ onRetry }: { onRetry: () => void }) {
+/** A failed read or crashed screen: message plus retry (wording not fixed in COM-003; assumed). */
+export function ErrorState({
+  onRetry,
+  onHome,
+}: {
+  onRetry: () => void
+  onHome?: () => void
+}) {
   return (
     <FallbackView>
       <FallbackViewContent>
         <FallbackViewText description={COPY.unknownError} />
-        <FallbackViewActionArea variant="single">
+        <FallbackViewActionArea variant={onHome ? 'horizontal' : 'single'}>
           <FallbackViewActionAreaButton onClick={onRetry}>
             {COPY.retry}
           </FallbackViewActionAreaButton>
+          {onHome ? (
+            <FallbackViewActionAreaButton variant="outlined" onClick={onHome}>
+              {COPY.goHome}
+            </FallbackViewActionAreaButton>
+          ) : null}
         </FallbackViewActionArea>
       </FallbackViewContent>
     </FallbackView>
