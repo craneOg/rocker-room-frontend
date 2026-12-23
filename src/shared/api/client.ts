@@ -35,6 +35,8 @@ let renewalGeneration = 0
 // renewal is shared too: a tab that waited for the lock reuses it instead of renewing again.
 const RENEWAL_LOCK = 'token-renewal'
 const RENEWED_AT_KEY = 'tokenRenewedAt'
+// A renewal that never answers would hold the lock, and with it every other tab.
+const RENEWAL_TIMEOUT_MS = 15_000
 
 /** Absolute URL for a full-page navigation to the API (respects VITE_API_BASE_URL). */
 export const apiUrl = (path: string) => baseUrl + path
@@ -98,11 +100,12 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
-function lastRenewedAt(): number {
+// Only compared for equality, so a corrected system clock cannot fake a renewal.
+function lastRenewedAt(): string | null {
   try {
-    return Number(localStorage.getItem(RENEWED_AT_KEY))
+    return localStorage.getItem(RENEWED_AT_KEY)
   } catch {
-    return 0
+    return null
   }
 }
 
@@ -114,30 +117,48 @@ function saveRenewedAt() {
   }
 }
 
-async function renewOnce(sentAt: number): Promise<RenewalResult> {
+async function renewOnce(seenAt: string | null): Promise<RenewalResult> {
   // Another tab renewed after our request was sent: its cookies are already in place.
-  if (lastRenewedAt() > sentAt) return 'renewed'
-  const res = await send(API_PATHS.tokenRenewal, { method: 'POST', body: {} })
+  const current = lastRenewedAt()
+  if (current !== null && current !== seenAt) return 'renewed'
+  const signal = AbortSignal.timeout(RENEWAL_TIMEOUT_MS)
+  const res = await send(API_PATHS.tokenRenewal, {
+    method: 'POST',
+    body: {},
+    signal,
+  })
   if (res.ok) {
     renewalGeneration++
     saveRenewedAt()
     return 'renewed'
   }
   if (res.status === 401) return 'expired'
-  return parseErrorBody(res.status, await readJson(res))
+  const body = await readJson(res)
+  // The time limit can also cut off the body.
+  signal.throwIfAborted()
+  return parseErrorBody(res.status, body)
 }
 
 /**
  * Single-flight: concurrent 401s share one renewal request, across tabs too where the browser has
- * Web Locks. `sentAt` is when the request that got the 401 was sent.
+ * Web Locks. `seenAt` is the last renewal known when the request that got the 401 was sent.
  */
-function renewToken(sentAt: number): Promise<RenewalResult> {
+function renewToken(seenAt: string | null): Promise<RenewalResult> {
   renewal ??= (
     'locks' in navigator
-      ? navigator.locks.request(RENEWAL_LOCK, () => renewOnce(sentAt))
-      : renewOnce(sentAt)
+      ? navigator.locks.request(RENEWAL_LOCK, () => renewOnce(seenAt))
+      : renewOnce(seenAt)
   )
-    .catch((e: ApiError) => e)
+    // Anything else is the time limit: AbortError in Chrome before 124, or a cut-off body.
+    .catch((e: unknown) =>
+      e instanceof ApiError
+        ? e
+        : new ApiError({
+            status: 0,
+            code: 'NETWORK_ERROR',
+            message: 'network error',
+          }),
+    )
     .finally(() => {
       renewal = null
     })
@@ -151,7 +172,7 @@ export async function request<T>(
   // Snapshot the generation before the first send so we can detect whether a
   // renewal already completed by the time our 401 comes back.
   const genBefore = renewalGeneration
-  const sentAt = Date.now()
+  const seenAt = lastRenewedAt()
   let res = await send(path, opts)
   if (
     res.status === 401 &&
@@ -163,7 +184,7 @@ export async function request<T>(
       // Reuse that result — retry once without triggering another renewal.
       res = await send(path, opts)
     } else {
-      const renewed = await renewToken(sentAt)
+      const renewed = await renewToken(seenAt)
       if (renewed instanceof ApiError) throw renewed
       if (renewed === 'renewed') {
         res = await send(path, opts)
