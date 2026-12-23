@@ -4,7 +4,11 @@ import { readLastClubId } from '../shared/lib/lastClub'
 import { inviteOr } from '../shared/lib/pendingInvite'
 import { LoginScreen } from '../features/auth/LoginScreen'
 import { isClubMember, useSession } from '../shared/auth/session'
-import { NotFoundView, PageLoading } from '../shared/ui/StateViews'
+import {
+  NotFoundView,
+  PageLoading,
+  RouteErrorView,
+} from '../shared/ui/StateViews'
 import { AppShell } from './AppShell'
 import {
   RequireAuth,
@@ -47,6 +51,14 @@ function NotFoundRoute() {
   return <NotFoundView onHome={() => location.assign('/')} />
 }
 
+/** Any render or chunk-load error below. Full page loads, so broken state is dropped. */
+const routeError = (
+  <RouteErrorView
+    onRetry={() => location.reload()}
+    onHome={() => location.assign('/')}
+  />
+)
+
 const subScreens = (entries: [path: string, screenId: string][]) =>
   entries.map(([path, screenId]) => ({
     path,
@@ -63,6 +75,7 @@ export const routes: RouteObject[] = [
   {
     path: '/auth/complete',
     HydrateFallback: PageLoading,
+    errorElement: routeError,
     lazy: async () => {
       const { AuthComplete } = await import('../features/auth/AuthComplete')
       return { Component: AuthComplete }
@@ -71,6 +84,7 @@ export const routes: RouteObject[] = [
   {
     element: <AppShell />,
     HydrateFallback: PageLoading,
+    errorElement: routeError,
     children: [
       { path: '/', element: <Landing /> },
       {
