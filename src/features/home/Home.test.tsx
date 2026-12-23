@@ -271,6 +271,26 @@ describe('HOME-001 0-1 succession notices', () => {
     await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(2))
   })
 
+  it('does not bring back an old copy of the list after leaving the home', async () => {
+    let items = [notice({})]
+    const { fetchMock, router } = openHome(empty, [], {
+      [`GET ${NOTICES}`]: () => json({ items }),
+      [`POST ${confirmPath('n1')}`]: () => apiError('INTERNAL_ERROR', 500),
+    })
+    fireEvent.click(
+      await screen.findByRole('button', { name: T.noticeConfirm }),
+    )
+    await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    await act(() => router.navigate('/clubs/10/members'))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    items = [] // confirmed on another device
+    await act(() => router.navigate('/clubs/10'))
+    await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(3))
+    expect(screen.queryByText(T.adminNoticeTitle)).toBeNull()
+  })
+
   it('refreshes the list after a notice is confirmed', async () => {
     const { fetchMock } = openHome(empty, [notice({})], {
       [`POST ${confirmPath('n1')}`]: () => json({ id: 'n1' }),

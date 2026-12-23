@@ -119,11 +119,13 @@ function saveRenewedAt() {
 
 async function renewOnce(seenAt: string | null): Promise<RenewalResult> {
   // Another tab renewed after our request was sent: its cookies are already in place.
-  if (lastRenewedAt() !== seenAt) return 'renewed'
+  const current = lastRenewedAt()
+  if (current !== null && current !== seenAt) return 'renewed'
+  const signal = AbortSignal.timeout(RENEWAL_TIMEOUT_MS)
   const res = await send(API_PATHS.tokenRenewal, {
     method: 'POST',
     body: {},
-    signal: AbortSignal.timeout(RENEWAL_TIMEOUT_MS),
+    signal,
   })
   if (res.ok) {
     renewalGeneration++
@@ -131,7 +133,10 @@ async function renewOnce(seenAt: string | null): Promise<RenewalResult> {
     return 'renewed'
   }
   if (res.status === 401) return 'expired'
-  return parseErrorBody(res.status, await readJson(res))
+  const body = await readJson(res)
+  // The time limit can also cut off the body.
+  signal.throwIfAborted()
+  return parseErrorBody(res.status, body)
 }
 
 /**
@@ -144,7 +149,16 @@ function renewToken(seenAt: string | null): Promise<RenewalResult> {
       ? navigator.locks.request(RENEWAL_LOCK, () => renewOnce(seenAt))
       : renewOnce(seenAt)
   )
-    .catch((e: ApiError) => e)
+    // Anything else is the time limit: AbortError in Chrome before 124, or a cut-off body.
+    .catch((e: unknown) =>
+      e instanceof ApiError
+        ? e
+        : new ApiError({
+            status: 0,
+            code: 'NETWORK_ERROR',
+            message: 'network error',
+          }),
+    )
     .finally(() => {
       renewal = null
     })

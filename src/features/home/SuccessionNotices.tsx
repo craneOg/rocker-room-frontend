@@ -18,6 +18,8 @@ export function SuccessionNotices({ clubId }: { clubId: string }) {
     // Per club, so switching clubs reads the list again.
     queryKey: ['succession-notices', clubId],
     queryFn: getSuccessionNotices,
+    // A kept copy could bring back a notice already confirmed elsewhere.
+    gcTime: 0,
   })
   // StrictMode runs effects twice and the list refetches: each notice is shown once.
   const shown = useRef(new Set<string>())
