@@ -288,4 +288,47 @@ describe('token renewal across tabs', () => {
     expect(await tab.get('/a')).toBe('ok')
     expect(callsTo(API_PATHS.tokenRenewal)).toHaveLength(1)
   })
+
+  it('renews although the stored renewal time is ahead of the clock', async () => {
+    stubLocks()
+    localStorage.setItem('tokenRenewedAt', String(Date.now() + 3_600_000))
+    let renewed = false
+    fetchMock.mockImplementation(async (url) => {
+      if (isRenewal(url)) {
+        renewed = true
+        return json(200, { data: null })
+      }
+      return renewed ? json(200, { data: 'ok' }) : unauthenticated()
+    })
+    const tab = await openTab()
+    expect(await tab.get('/a')).toBe('ok')
+    expect(callsTo(API_PATHS.tokenRenewal)).toHaveLength(1)
+  })
+
+  it('gives up on a renewal that never answers and keeps the session', async () => {
+    stubLocks()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      const controller = new AbortController()
+      setTimeout(
+        () => controller.abort(new DOMException('t', 'TimeoutError')),
+        5,
+      )
+      return controller.signal
+    })
+    fetchMock.mockImplementation((url, init) =>
+      isRenewal(url)
+        ? new Promise((_, reject) =>
+            init?.signal?.addEventListener('abort', () =>
+              reject(init.signal?.reason),
+            ),
+          )
+        : Promise.resolve(unauthenticated()),
+    )
+    const tab = await openTab()
+    await expect(tab.get('/a')).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+    })
+    expect(onSessionExpired).not.toHaveBeenCalled()
+    timeout.mockRestore()
+  })
 })

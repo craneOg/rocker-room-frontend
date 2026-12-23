@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { API_PATHS } from '../../shared/api/assumptions'
 import { COPY } from '../../shared/ui/copy'
@@ -257,6 +257,18 @@ describe('HOME-001 0-1 succession notices', () => {
     // Give a refetch the chance to happen.
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(listCalls(fetchMock)).toHaveLength(1)
+  })
+
+  it('reads the list again when the club changes', async () => {
+    const second = { ...membership, membershipId: 'm11', clubId: '11' }
+    const { fetchMock, router } = openHome(empty, [notice({ clubId: '99' })], {
+      [`GET ${API_PATHS.memberships}`]: () =>
+        json({ items: [membership, second] }),
+      'GET /api/v1/clubs/11/home': () => json(empty),
+    })
+    await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(1))
+    await act(() => router.navigate('/clubs/11'))
+    await waitFor(() => expect(listCalls(fetchMock)).toHaveLength(2))
   })
 
   it('refreshes the list after a notice is confirmed', async () => {
