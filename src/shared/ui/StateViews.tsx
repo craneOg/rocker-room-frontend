@@ -28,31 +28,6 @@ export function NotFoundView({ onHome }: { onHome: () => void }) {
   )
 }
 
-/** A screen crashed or failed to load (not in COM-003; reuses its wording). */
-export function RouteErrorView({
-  onRetry,
-  onHome,
-}: {
-  onRetry: () => void
-  onHome: () => void
-}) {
-  return (
-    <FallbackView>
-      <FallbackViewContent>
-        <FallbackViewText description={COPY.unknownError} />
-        <FallbackViewActionArea variant="vertical">
-          <FallbackViewActionAreaButton onClick={onRetry}>
-            {COPY.retry}
-          </FallbackViewActionAreaButton>
-          <FallbackViewActionAreaButton variant="outlined" onClick={onHome}>
-            {COPY.goHome}
-          </FallbackViewActionAreaButton>
-        </FallbackViewActionArea>
-      </FallbackViewContent>
-    </FallbackView>
-  )
-}
-
 /** COM-003 #11: `action` is the permission-appropriate main button; omit it for users who cannot act. */
 export function EmptyState({
   description = COPY.emptyTitle,
@@ -79,16 +54,27 @@ export function EmptyState({
   )
 }
 
-/** A failed read: message plus retry (wording not fixed in COM-003; assumed). */
-export function ErrorState({ onRetry }: { onRetry: () => void }) {
+/** A failed read or crashed screen: message plus retry (wording not fixed in COM-003; assumed). */
+export function ErrorState({
+  onRetry,
+  onHome,
+}: {
+  onRetry: () => void
+  onHome?: () => void
+}) {
   return (
     <FallbackView>
       <FallbackViewContent>
         <FallbackViewText description={COPY.unknownError} />
-        <FallbackViewActionArea variant="single">
+        <FallbackViewActionArea variant={onHome ? 'horizontal' : 'single'}>
           <FallbackViewActionAreaButton onClick={onRetry}>
             {COPY.retry}
           </FallbackViewActionAreaButton>
+          {onHome ? (
+            <FallbackViewActionAreaButton variant="outlined" onClick={onHome}>
+              {COPY.goHome}
+            </FallbackViewActionAreaButton>
+          ) : null}
         </FallbackViewActionArea>
       </FallbackViewContent>
     </FallbackView>
